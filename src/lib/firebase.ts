@@ -123,6 +123,19 @@ export function formatFriendlyFirebaseError(error: unknown, isBn: boolean): stri
       ? 'ইন্টারনেট সংযোগ নেই। অনলাইনে এসে আবার চেষ্টা করুন।'
       : 'No internet connection. Reconnect to sync with Firebase.';
   }
+  if (raw.includes('unauthorized-domain')) {
+    return isBn
+      ? 'এই ডোমেইনটি Firebase Console-এ অনুমোদিত নয়। Authentication → Settings → Authorized domains-এ appassets.androidplatform.net যোগ করুন।'
+      : 'This domain is not authorized in Firebase Auth. Add appassets.androidplatform.net under Authentication → Settings → Authorized domains.';
+  }
+  if (raw.includes('cancelled-popup-request')) {
+    return isBn ? 'আগের লগইন চেষ্টা বাতিল করা হয়েছে। আবার চেষ্টা করুন।' : 'Previous sign-in request was cancelled. Please try again.';
+  }
+  if (raw.includes('operation-not-supported-in-this-environment')) {
+    return isBn
+      ? 'এই ব্রাউজার/ওয়েবভিউতে পপ-আপ লগইন সমর্থিত নয়। ব্রাউজার বা আপডেট করা WebView ব্যবহার করুন।'
+      : 'Popup sign-in is not supported in this environment. Please use an updated WebView or Chrome.';
+  }
   if (raw.includes('Missing or insufficient permissions') || raw.includes('permission-denied')) {
     return isBn
       ? 'ফায়ারবেস অনুমতি মেলেনি। যাচাইকৃত Google অ্যাকাউন্ট দিয়ে লগইন করুন।'

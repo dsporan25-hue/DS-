@@ -1,9 +1,12 @@
 package com.poran.storyai
 
+import android.Manifest
 import android.annotation.SuppressLint
 import android.app.Activity
+import android.app.Dialog
 import android.content.ContentValues
 import android.content.Intent
+import android.content.pm.PackageManager
 import android.graphics.Color
 import android.net.Uri
 import android.os.Build
@@ -13,10 +16,13 @@ import android.os.Message
 import android.provider.MediaStore
 import android.speech.tts.TextToSpeech
 import android.util.Base64
+import android.view.Gravity
 import android.view.View
 import android.view.ViewGroup
 import android.webkit.CookieManager
 import android.webkit.JavascriptInterface
+import android.webkit.PermissionRequest
+import android.webkit.RenderProcessGoneDetail
 import android.webkit.ValueCallback
 import android.webkit.WebChromeClient
 import android.webkit.WebResourceRequest
@@ -24,24 +30,30 @@ import android.webkit.WebResourceResponse
 import android.webkit.WebSettings
 import android.webkit.WebView
 import android.webkit.WebViewClient
+import android.widget.Button
 import android.widget.FrameLayout
+import android.widget.LinearLayout
+import android.widget.TextView
 import android.widget.Toast
 import androidx.activity.ComponentActivity
 import androidx.activity.OnBackPressedCallback
 import androidx.activity.result.contract.ActivityResultContracts
+import androidx.core.content.ContextCompat
 import androidx.core.view.ViewCompat
 import androidx.core.view.WindowInsetsCompat
 import androidx.core.view.WindowInsetsControllerCompat
 import androidx.webkit.WebViewAssetLoader
 import java.io.File
 import java.io.FileOutputStream
-import java.io.IOException
 import java.util.Locale
 import java.util.UUID
 
 class MainActivity : ComponentActivity(), TextToSpeech.OnInitListener {
-    private lateinit var webView: WebView
+    private var webView: WebView? = null
+    private var popupDialog: Dialog? = null
+    private var popupWebView: WebView? = null
     private var fileUploadCallback: ValueCallback<Array<Uri>>? = null
+    private var pendingPermissionRequest: PermissionRequest? = null
     private var tts: TextToSpeech? = null
     private var ttsReady = false
 
@@ -67,6 +79,33 @@ class MainActivity : ComponentActivity(), TextToSpeech.OnInitListener {
             }
             callback.onReceiveValue(uris)
         }
+
+    private val audioPermissionLauncher =
+        registerForActivityResult(ActivityResultContracts.RequestPermission()) { granted ->
+            val req = pendingPermissionRequest
+            pendingPermissionRequest = null
+            if (req != null) {
+                try {
+                    if (granted) {
+                        req.grant(req.resources)
+                    } else {
+                        req.deny()
+                    }
+                } catch (_: Throwable) {
+                    // Request may already be closed by WebView
+                }
+            }
+        }
+
+    private fun initTtsSafely() {
+        try {
+            if (tts == null) {
+                tts = TextToSpeech(applicationContext, this)
+            }
+        } catch (_: Throwable) {
+            ttsReady = false
+        }
+    }
 
     private fun resolveMimeAndEncoding(path: String): Pair<String, String?> {
         val ext = path.substringAfterLast('.', "").lowercase(Locale.ROOT)
@@ -115,8 +154,77 @@ class MainActivity : ComponentActivity(), TextToSpeech.OnInitListener {
                 mapOf("Access-Control-Allow-Origin" to "*"),
                 stream
             )
-        } catch (_: IOException) {
+        } catch (_: Exception) {
             null
+        }
+    }
+
+    private fun closePopupWindow() {
+        try {
+            popupWebView?.destroy()
+        } catch (_: Throwable) {
+        }
+        popupWebView = null
+        try {
+            popupDialog?.dismiss()
+        } catch (_: Throwable) {
+        }
+        popupDialog = null
+    }
+
+    private fun buildWebViewUnavailableView(detail: String): View {
+        val dp = resources.displayMetrics.density
+        val pad = (24 * dp).toInt()
+        return LinearLayout(this).apply {
+            orientation = LinearLayout.VERTICAL
+            gravity = Gravity.CENTER
+            setBackgroundColor(Color.parseColor("#07070A"))
+            setPadding(pad, pad, pad, pad)
+
+            addView(
+                TextView(this@MainActivity).apply {
+                    text = "PORAN STORY AI"
+                    textSize = 24f
+                    setTextColor(Color.WHITE)
+                    gravity = Gravity.CENTER
+                }
+            )
+            addView(
+                TextView(this@MainActivity).apply {
+                    text = "অ্যাপটি চালু করতে Android System WebView আপডেট করুন।\n\n$detail"
+                    textSize = 14f
+                    setTextColor(Color.parseColor("#CBD5E1"))
+                    gravity = Gravity.CENTER
+                    setPadding(0, (16 * dp).toInt(), 0, (24 * dp).toInt())
+                }
+            )
+            addView(
+                Button(this@MainActivity).apply {
+                    text = "WebView আপডেট করুন"
+                    setBackgroundColor(Color.parseColor("#FF2D46"))
+                    setTextColor(Color.WHITE)
+                    setOnClickListener {
+                        try {
+                            startActivity(
+                                Intent(
+                                    Intent.ACTION_VIEW,
+                                    Uri.parse("market://details?id=com.google.android.webview")
+                                )
+                            )
+                        } catch (_: Throwable) {
+                            try {
+                                startActivity(
+                                    Intent(
+                                        Intent.ACTION_VIEW,
+                                        Uri.parse("https://play.google.com/store/apps/details?id=com.google.android.webview")
+                                    )
+                                )
+                            } catch (_: Throwable) {
+                            }
+                        }
+                    }
+                }
+            )
         }
     }
 
@@ -126,13 +234,18 @@ class MainActivity : ComponentActivity(), TextToSpeech.OnInitListener {
         super.onCreate(savedInstanceState)
 
         // Pure obsidian system bars matching studio theme
-        window.statusBarColor = Color.parseColor("#07070A")
-        window.navigationBarColor = Color.parseColor("#0D0E13")
-        if (BuildConfig.DEBUG) {
-            WebView.setWebContentsDebuggingEnabled(true)
+        try {
+            window.statusBarColor = Color.parseColor("#07070A")
+            window.navigationBarColor = Color.parseColor("#0D0E13")
+        } catch (_: Throwable) {
         }
 
-        tts = TextToSpeech(this, this)
+        if (BuildConfig.DEBUG) {
+            try {
+                WebView.setWebContentsDebuggingEnabled(true)
+            } catch (_: Throwable) {
+            }
+        }
 
         val assetLoader = WebViewAssetLoader.Builder()
             .addPathHandler("/") { path -> openBundledAsset(path) }
@@ -147,153 +260,313 @@ class MainActivity : ComponentActivity(), TextToSpeech.OnInitListener {
         }
 
         // Android 15 (targetSdk 35) edge-to-edge safe insets for notch, status bar, nav bar, and IME keyboard
-        ViewCompat.setOnApplyWindowInsetsListener(root) { view, insets ->
-            val bars = insets.getInsets(
-                WindowInsetsCompat.Type.systemBars() or
-                    WindowInsetsCompat.Type.displayCutout() or
-                    WindowInsetsCompat.Type.ime()
-            )
-            view.setPadding(bars.left, bars.top, bars.right, bars.bottom)
-            WindowInsetsCompat.CONSUMED
+        try {
+            ViewCompat.setOnApplyWindowInsetsListener(root) { view, insets ->
+                val bars = insets.getInsets(
+                    WindowInsetsCompat.Type.systemBars() or
+                        WindowInsetsCompat.Type.displayCutout() or
+                        WindowInsetsCompat.Type.ime()
+                )
+                view.setPadding(bars.left, bars.top, bars.right, bars.bottom)
+                WindowInsetsCompat.CONSUMED
+            }
+        } catch (_: Throwable) {
         }
 
-        WindowInsetsControllerCompat(window, root).apply {
-            isAppearanceLightStatusBars = false
-            isAppearanceLightNavigationBars = false
-        }
+        try {
+            val created = WebView(this).apply {
+                setBackgroundColor(Color.parseColor("#07070A"))
+                overScrollMode = View.OVER_SCROLL_NEVER
+                layoutParams = FrameLayout.LayoutParams(
+                    FrameLayout.LayoutParams.MATCH_PARENT,
+                    FrameLayout.LayoutParams.MATCH_PARENT
+                )
 
-        webView = WebView(this).apply {
-            setBackgroundColor(Color.parseColor("#07070A"))
-            overScrollMode = View.OVER_SCROLL_NEVER
-            layoutParams = FrameLayout.LayoutParams(
-                FrameLayout.LayoutParams.MATCH_PARENT,
-                FrameLayout.LayoutParams.MATCH_PARENT
-            )
-
-            settings.apply {
-                javaScriptEnabled = true
-                domStorageEnabled = true
-                databaseEnabled = true
-                mediaPlaybackRequiresUserGesture = false
-                allowFileAccess = false
-                allowContentAccess = true
-                loadWithOverviewMode = true
-                useWideViewPort = true
-                builtInZoomControls = false
-                displayZoomControls = false
-                cacheMode = WebSettings.LOAD_DEFAULT
-                mixedContentMode = WebSettings.MIXED_CONTENT_COMPATIBILITY_MODE
-                setSupportMultipleWindows(true)
-                javaScriptCanOpenWindowsAutomatically = true
-                // Keep clean modern Chrome-compatible UA so Google Auth & Tailwind fonts render properly
-                userAgentString = userAgentString.replace("; wv", "")
-            }
-
-            CookieManager.getInstance().setAcceptCookie(true)
-            CookieManager.getInstance().setAcceptThirdPartyCookies(this, true)
-
-            addJavascriptInterface(AndroidBridge(), "AndroidBridge")
-
-            webViewClient = object : WebViewClient() {
-                override fun shouldInterceptRequest(
-                    view: WebView,
-                    request: WebResourceRequest
-                ): WebResourceResponse? {
-                    val uri = request.url
-                    if (uri.host == "appassets.androidplatform.net") {
-                        return assetLoader.shouldInterceptRequest(uri)
+                settings.apply {
+                    javaScriptEnabled = true
+                    domStorageEnabled = true
+                    try {
+                        databaseEnabled = true
+                    } catch (_: Throwable) {
                     }
-                    return super.shouldInterceptRequest(view, request)
-                }
-
-                override fun shouldOverrideUrlLoading(
-                    view: WebView,
-                    request: WebResourceRequest
-                ): Boolean {
-                    val url = request.url
-                    val host = url.host ?: ""
-                    // Keep app assets and Firebase auth domains inside WebView
-                    if (host == "appassets.androidplatform.net" ||
-                        host.endsWith("firebaseapp.com") ||
-                        host.endsWith("googleapis.com") ||
-                        host.endsWith("google.com") ||
-                        host.endsWith("gstatic.com") ||
-                        host.endsWith("googleusercontent.com")
-                    ) {
-                        return false
-                    }
-                    return try {
-                        startActivity(Intent(Intent.ACTION_VIEW, url))
-                        true
-                    } catch (_: Exception) {
-                        false
-                    }
-                }
-            }
-
-            webChromeClient = object : WebChromeClient() {
-                override fun onShowFileChooser(
-                    webView: WebView?,
-                    filePathCallback: ValueCallback<Array<Uri>>?,
-                    fileChooserParams: FileChooserParams?
-                ): Boolean {
-                    fileUploadCallback?.onReceiveValue(null)
-                    fileUploadCallback = filePathCallback
-                    return try {
-                        val intent = fileChooserParams?.createIntent() ?: Intent(Intent.ACTION_GET_CONTENT).apply {
-                            addCategory(Intent.CATEGORY_OPENABLE)
-                            type = "*/*"
+                    mediaPlaybackRequiresUserGesture = false
+                    allowFileAccess = false
+                    allowContentAccess = true
+                    loadWithOverviewMode = true
+                    useWideViewPort = true
+                    builtInZoomControls = false
+                    displayZoomControls = false
+                    cacheMode = WebSettings.LOAD_DEFAULT
+                    mixedContentMode = WebSettings.MIXED_CONTENT_COMPATIBILITY_MODE
+                    setSupportMultipleWindows(true)
+                    javaScriptCanOpenWindowsAutomatically = true
+                    try {
+                        val ua = userAgentString ?: ""
+                        if (ua.contains("; wv")) {
+                            userAgentString = ua.replace("; wv", "")
                         }
-                        fileChooserLauncher.launch(intent)
-                        true
-                    } catch (_: Exception) {
-                        fileUploadCallback = null
-                        false
+                    } catch (_: Throwable) {
                     }
                 }
 
-                override fun onCreateWindow(
-                    view: WebView?,
-                    isDialog: Boolean,
-                    isUserGesture: Boolean,
-                    resultMsg: Message?
-                ): Boolean {
-                    val transport = resultMsg?.obj as? WebView.WebViewTransport ?: return false
-                    val popupWebView = WebView(this@MainActivity).apply {
-                        settings.javaScriptEnabled = true
-                        settings.domStorageEnabled = true
-                        settings.javaScriptCanOpenWindowsAutomatically = true
-                        settings.userAgentString = settings.userAgentString.replace("; wv", "")
-                        CookieManager.getInstance().setAcceptThirdPartyCookies(this, true)
-                        webViewClient = object : WebViewClient() {
-                            override fun shouldOverrideUrlLoading(
-                                v: WebView,
-                                req: WebResourceRequest
-                            ): Boolean {
-                                val u = req.url
-                                if (u.host == "appassets.androidplatform.net") {
-                                    webView.loadUrl(u.toString())
-                                    return true
+                try {
+                    CookieManager.getInstance().setAcceptCookie(true)
+                    CookieManager.getInstance().setAcceptThirdPartyCookies(this, true)
+                } catch (_: Throwable) {
+                }
+
+                addJavascriptInterface(AndroidBridge(), "AndroidBridge")
+
+                webViewClient = object : WebViewClient() {
+                    override fun shouldInterceptRequest(
+                        view: WebView,
+                        request: WebResourceRequest
+                    ): WebResourceResponse? {
+                        val uri = request.url
+                        if (uri.host == "appassets.androidplatform.net") {
+                            return assetLoader.shouldInterceptRequest(uri)
+                        }
+                        return super.shouldInterceptRequest(view, request)
+                    }
+
+                    override fun shouldOverrideUrlLoading(
+                        view: WebView,
+                        request: WebResourceRequest
+                    ): Boolean {
+                        val url = request.url
+                        val host = url.host ?: ""
+                        if (host == "appassets.androidplatform.net" ||
+                            host.endsWith("firebaseapp.com") ||
+                            host.endsWith("googleapis.com") ||
+                            host.endsWith("google.com") ||
+                            host.endsWith("gstatic.com") ||
+                            host.endsWith("googleusercontent.com")
+                        ) {
+                            return false
+                        }
+                        return try {
+                            startActivity(Intent(Intent.ACTION_VIEW, url))
+                            true
+                        } catch (_: Throwable) {
+                            false
+                        }
+                    }
+
+                    override fun onRenderProcessGone(
+                        view: WebView?,
+                        detail: RenderProcessGoneDetail?
+                    ): Boolean {
+                        // Gracefully recover instead of letting the OS kill the whole app
+                        runOnUiThread {
+                            try {
+                                view?.let {
+                                    (it.parent as? ViewGroup)?.removeView(it)
+                                    it.destroy()
                                 }
-                                return false
+                                webView = null
+                                recreate()
+                            } catch (_: Throwable) {
+                            }
+                        }
+                        return true
+                    }
+                }
+
+                webChromeClient = object : WebChromeClient() {
+                    override fun onPermissionRequest(request: PermissionRequest?) {
+                        if (request == null) return
+                        runOnUiThread {
+                            val needsAudio = request.resources.contains(PermissionRequest.RESOURCE_AUDIO_CAPTURE)
+                            if (needsAudio) {
+                                val granted = ContextCompat.checkSelfPermission(
+                                    this@MainActivity,
+                                    Manifest.permission.RECORD_AUDIO
+                                ) == PackageManager.PERMISSION_GRANTED
+                                if (granted) {
+                                    try {
+                                        request.grant(request.resources)
+                                    } catch (_: Throwable) {
+                                    }
+                                } else {
+                                    pendingPermissionRequest = request
+                                    audioPermissionLauncher.launch(Manifest.permission.RECORD_AUDIO)
+                                }
+                            } else {
+                                try {
+                                    request.deny()
+                                } catch (_: Throwable) {
+                                }
                             }
                         }
                     }
-                    transport.webView = popupWebView
-                    resultMsg.sendToTarget()
-                    return true
+
+                    override fun onShowFileChooser(
+                        webView: WebView?,
+                        filePathCallback: ValueCallback<Array<Uri>>?,
+                        fileChooserParams: FileChooserParams?
+                    ): Boolean {
+                        fileUploadCallback?.onReceiveValue(null)
+                        fileUploadCallback = filePathCallback
+                        return try {
+                            val intent = fileChooserParams?.createIntent()
+                                ?: Intent(Intent.ACTION_GET_CONTENT).apply {
+                                    addCategory(Intent.CATEGORY_OPENABLE)
+                                    type = "*/*"
+                                }
+                            fileChooserLauncher.launch(intent)
+                            true
+                        } catch (_: Throwable) {
+                            fileUploadCallback = null
+                            false
+                        }
+                    }
+
+                    override fun onCreateWindow(
+                        view: WebView?,
+                        isDialog: Boolean,
+                        isUserGesture: Boolean,
+                        resultMsg: Message?
+                    ): Boolean {
+                        val transport = resultMsg?.obj as? WebView.WebViewTransport ?: return false
+                        return try {
+                            closePopupWindow()
+                            val child = WebView(this@MainActivity).apply {
+                                setBackgroundColor(Color.WHITE)
+                                settings.javaScriptEnabled = true
+                                settings.domStorageEnabled = true
+                                settings.javaScriptCanOpenWindowsAutomatically = true
+                                settings.setSupportMultipleWindows(false)
+                                try {
+                                    val ua = settings.userAgentString ?: ""
+                                    if (ua.contains("; wv")) {
+                                        settings.userAgentString = ua.replace("; wv", "")
+                                    }
+                                } catch (_: Throwable) {
+                                }
+                                try {
+                                    CookieManager.getInstance().setAcceptThirdPartyCookies(this, true)
+                                } catch (_: Throwable) {
+                                }
+                                webViewClient = object : WebViewClient() {
+                                    override fun shouldOverrideUrlLoading(
+                                        v: WebView,
+                                        req: WebResourceRequest
+                                    ): Boolean {
+                                        val u = req.url
+                                        if (u.host == "appassets.androidplatform.net") {
+                                            closePopupWindow()
+                                            return true
+                                        }
+                                        return false
+                                    }
+                                }
+                                webChromeClient = object : WebChromeClient() {
+                                    override fun onCloseWindow(window: WebView?) {
+                                        closePopupWindow()
+                                    }
+                                }
+                            }
+
+                            val dp = resources.displayMetrics.density
+                            val container = LinearLayout(this@MainActivity).apply {
+                                orientation = LinearLayout.VERTICAL
+                                setBackgroundColor(Color.parseColor("#0D0E13"))
+                                addView(
+                                    LinearLayout(this@MainActivity).apply {
+                                        orientation = LinearLayout.HORIZONTAL
+                                        gravity = Gravity.CENTER_VERTICAL
+                                        setBackgroundColor(Color.parseColor("#0D0E13"))
+                                        setPadding((14 * dp).toInt(), (10 * dp).toInt(), (10 * dp).toInt(), (10 * dp).toInt())
+                                        addView(
+                                            TextView(this@MainActivity).apply {
+                                                text = "Google / Firebase Sign In"
+                                                textSize = 14f
+                                                setTextColor(Color.WHITE)
+                                                layoutParams = LinearLayout.LayoutParams(
+                                                    0,
+                                                    ViewGroup.LayoutParams.WRAP_CONTENT,
+                                                    1f
+                                                )
+                                            }
+                                        )
+                                        addView(
+                                            Button(this@MainActivity).apply {
+                                                text = "✕"
+                                                setBackgroundColor(Color.TRANSPARENT)
+                                                setTextColor(Color.WHITE)
+                                                setOnClickListener { closePopupWindow() }
+                                            }
+                                        )
+                                    }
+                                )
+                                addView(
+                                    child,
+                                    LinearLayout.LayoutParams(
+                                        ViewGroup.LayoutParams.MATCH_PARENT,
+                                        0,
+                                        1f
+                                    )
+                                )
+                            }
+
+                            val dialog = Dialog(
+                                this@MainActivity,
+                                android.R.style.Theme_DeviceDefault_NoActionBar
+                            ).apply {
+                                setContentView(container)
+                                setOnCancelListener { closePopupWindow() }
+                            }
+
+                            popupWebView = child
+                            popupDialog = dialog
+                            dialog.show()
+
+                            transport.webView = child
+                            resultMsg.sendToTarget()
+                            true
+                        } catch (_: Throwable) {
+                            closePopupWindow()
+                            false
+                        }
+                    }
+
+                    override fun onCloseWindow(window: WebView?) {
+                        closePopupWindow()
+                    }
                 }
             }
+
+            webView = created
+            root.addView(created)
+            setContentView(root)
+        } catch (err: Throwable) {
+            setContentView(buildWebViewUnavailableView(err.message ?: "WebView initialization failed"))
+            return
         }
 
-        root.addView(webView)
-        setContentView(root)
-        ViewCompat.requestApplyInsets(root)
+        // Apply light/dark system bar icons strictly AFTER setContentView
+        try {
+            WindowInsetsControllerCompat(window, window.decorView).apply {
+                isAppearanceLightStatusBars = false
+                isAppearanceLightNavigationBars = false
+            }
+            ViewCompat.requestApplyInsets(root)
+        } catch (_: Throwable) {
+        }
 
         onBackPressedDispatcher.addCallback(this, object : OnBackPressedCallback(true) {
             override fun handleOnBackPressed() {
-                if (webView.canGoBack()) {
-                    webView.goBack()
+                if (popupDialog?.isShowing == true) {
+                    if (popupWebView?.canGoBack() == true) {
+                        popupWebView?.goBack()
+                    } else {
+                        closePopupWindow()
+                    }
+                    return
+                }
+                val wv = webView
+                if (wv != null && wv.canGoBack()) {
+                    wv.goBack()
                 } else {
                     isEnabled = false
                     onBackPressedDispatcher.onBackPressed()
@@ -302,7 +575,26 @@ class MainActivity : ComponentActivity(), TextToSpeech.OnInitListener {
         })
 
         // Load the exact bundled PORAN STORY AI web studio over HTTPS asset origin
-        webView.loadUrl("https://appassets.androidplatform.net/index.html")
+        webView?.loadUrl("https://appassets.androidplatform.net/index.html")
+
+        // Initialize native TTS engine after first frame so slow/disabled OEM TTS never blocks or crashes launch
+        root.post { initTtsSafely() }
+    }
+
+    override fun onResume() {
+        super.onResume()
+        try {
+            webView?.onResume()
+        } catch (_: Throwable) {
+        }
+    }
+
+    override fun onPause() {
+        try {
+            webView?.onPause()
+        } catch (_: Throwable) {
+        }
+        super.onPause()
     }
 
     override fun onInit(status: Int) {
@@ -316,38 +608,48 @@ class MainActivity : ComponentActivity(), TextToSpeech.OnInitListener {
         @JavascriptInterface
         fun speak(text: String, bcp47Lang: String) {
             runOnUiThread {
+                if (tts == null) initTtsSafely()
                 if (!ttsReady) {
                     Toast.makeText(this@MainActivity, "Voice engine starting...", Toast.LENGTH_SHORT).show()
                     return@runOnUiThread
                 }
-                val requested = bcp47Lang.ifBlank { "bn-BD" }
-                val candidates = if (requested.startsWith("bn", ignoreCase = true)) {
-                    listOf(requested, "bn-BD", "bn-IN", "bn")
-                } else {
-                    listOf(requested)
-                }
-                var res = TextToSpeech.LANG_NOT_SUPPORTED
-                for (tag in candidates.distinct()) {
-                    res = tts?.setLanguage(Locale.forLanguageTag(tag)) ?: TextToSpeech.LANG_NOT_SUPPORTED
-                    if (res != TextToSpeech.LANG_MISSING_DATA && res != TextToSpeech.LANG_NOT_SUPPORTED) {
-                        break
+                try {
+                    val requested = bcp47Lang.ifBlank { "bn-BD" }
+                    val candidates = if (requested.startsWith("bn", ignoreCase = true)) {
+                        listOf(requested, "bn-BD", "bn-IN", "bn")
+                    } else {
+                        listOf(requested)
                     }
+                    var res = TextToSpeech.LANG_NOT_SUPPORTED
+                    for (tag in candidates.distinct()) {
+                        res = tts?.setLanguage(Locale.forLanguageTag(tag)) ?: TextToSpeech.LANG_NOT_SUPPORTED
+                        if (res != TextToSpeech.LANG_MISSING_DATA && res != TextToSpeech.LANG_NOT_SUPPORTED) {
+                            break
+                        }
+                    }
+                    if (res == TextToSpeech.LANG_MISSING_DATA || res == TextToSpeech.LANG_NOT_SUPPORTED) {
+                        Toast.makeText(
+                            this@MainActivity,
+                            "Voice pack ($requested) not installed on device.",
+                            Toast.LENGTH_SHORT
+                        ).show()
+                        return@runOnUiThread
+                    }
+                    tts?.speak(text, TextToSpeech.QUEUE_FLUSH, null, UUID.randomUUID().toString())
+                } catch (_: Throwable) {
+                    Toast.makeText(this@MainActivity, "Unable to play voice on this device.", Toast.LENGTH_SHORT).show()
                 }
-                if (res == TextToSpeech.LANG_MISSING_DATA || res == TextToSpeech.LANG_NOT_SUPPORTED) {
-                    Toast.makeText(
-                        this@MainActivity,
-                        "Voice pack ($requested) not installed on device.",
-                        Toast.LENGTH_SHORT
-                    ).show()
-                    return@runOnUiThread
-                }
-                tts?.speak(text, TextToSpeech.QUEUE_FLUSH, null, UUID.randomUUID().toString())
             }
         }
 
         @JavascriptInterface
         fun stopSpeak() {
-            runOnUiThread { tts?.stop() }
+            runOnUiThread {
+                try {
+                    tts?.stop()
+                } catch (_: Throwable) {
+                }
+            }
         }
 
         @JavascriptInterface
@@ -391,20 +693,33 @@ class MainActivity : ComponentActivity(), TextToSpeech.OnInitListener {
         @JavascriptInterface
         fun shareText(title: String, body: String) {
             runOnUiThread {
-                val intent = Intent(Intent.ACTION_SEND).apply {
-                    type = "text/plain"
-                    putExtra(Intent.EXTRA_SUBJECT, title)
-                    putExtra(Intent.EXTRA_TEXT, "$title\n\n$body")
+                try {
+                    val intent = Intent(Intent.ACTION_SEND).apply {
+                        type = "text/plain"
+                        putExtra(Intent.EXTRA_SUBJECT, title)
+                        putExtra(Intent.EXTRA_TEXT, "$title\n\n$body")
+                    }
+                    startActivity(Intent.createChooser(intent, "Share Story"))
+                } catch (_: Throwable) {
+                    Toast.makeText(this@MainActivity, "No share app available.", Toast.LENGTH_SHORT).show()
                 }
-                startActivity(Intent.createChooser(intent, "Share Story"))
             }
         }
     }
 
     override fun onDestroy() {
-        tts?.stop()
-        tts?.shutdown()
-        webView.destroy()
+        closePopupWindow()
+        try {
+            tts?.stop()
+            tts?.shutdown()
+        } catch (_: Throwable) {
+        }
+        tts = null
+        try {
+            webView?.destroy()
+        } catch (_: Throwable) {
+        }
+        webView = null
         super.onDestroy()
     }
 }

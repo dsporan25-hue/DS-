@@ -135,23 +135,43 @@ export default function App() {
   }, []);
 
   useEffect(() => {
+    let active = true;
     (async () => {
-      await purgeDemoData();
-      const loaded = await refreshData();
-      setShowSplash(!loaded.settings.skipSplash);
-      setLoading(false);
+      try {
+        await purgeDemoData();
+        const loaded = await refreshData();
+        if (active) {
+          setShowSplash(!loaded.settings.skipSplash);
+        }
+      } catch (err) {
+        console.error('Startup workspace load error:', err);
+      } finally {
+        if (active) {
+          setLoading(false);
+        }
+      }
     })();
     fetchAiHealth()
-      .then((h) => setAiConfigured(h.aiConfigured))
-      .catch(() => setAiConfigured(false));
+      .then((h) => active && setAiConfigured(h.aiConfigured))
+      .catch(() => active && setAiConfigured(false));
     testFirestoreConnection()
-      .then((ok) => setFbReachable(ok))
-      .catch(() => setFbReachable(false));
-    const unsub = subscribeToAuth((user) => {
-      setFbUser(user);
+      .then((ok) => active && setFbReachable(ok))
+      .catch(() => active && setFbReachable(false));
+    let unsub: () => void = () => {};
+    try {
+      unsub = subscribeToAuth((user) => {
+        if (!active) return;
+        setFbUser(user);
+        setFbAuthReady(true);
+      });
+    } catch (err) {
+      console.error('Firebase auth init error:', err);
       setFbAuthReady(true);
-    });
-    return () => unsub();
+    }
+    return () => {
+      active = false;
+      unsub();
+    };
   }, [refreshData]);
 
   // Apply theme, Android status-bar theme-color, & document direction
