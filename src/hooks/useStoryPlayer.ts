@@ -74,6 +74,8 @@ export function useStoryPlayer({
     if (typeof window !== 'undefined' && 'speechSynthesis' in window) {
       window.speechSynthesis.cancel();
     }
+    const bridge = (window as unknown as { AndroidBridge?: { stopSpeak?: () => void } }).AndroidBridge;
+    bridge?.stopSpeak?.();
   }, []);
 
   const stop = useCallback(() => {
@@ -87,13 +89,27 @@ export function useStoryPlayer({
 
   const speakWithDevice = useCallback(
     (text: string, langName: string, onComplete: () => void) => {
+      const meta = getLanguageMeta(langName);
+      const bridge = (
+        window as unknown as {
+          AndroidBridge?: { speak?: (t: string, lang: string) => void };
+        }
+      ).AndroidBridge;
+
+      if (bridge?.speak) {
+        bridge.speak(text, meta.bcp47);
+        setIsPlaying(true);
+        setIsPaused(false);
+        setIsLoading(false);
+        return;
+      }
+
       if (typeof window === 'undefined' || !('speechSynthesis' in window)) {
         onNotify('এই ব্রাউজারে ডিভাইস ভয়েস সাপোর্ট নেই। / Browser TTS is unavailable.', 'error');
         setIsPlaying(false);
         setIsLoading(false);
         return;
       }
-      const meta = getLanguageMeta(langName);
       window.speechSynthesis.cancel();
 
       const voices = window.speechSynthesis.getVoices();

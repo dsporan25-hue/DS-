@@ -18,6 +18,24 @@ jobs:
       - name: Checkout repository
         uses: actions/checkout@v4
 
+      - name: Set up Node.js 22
+        uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+
+      - name: Build full PORAN STORY AI web studio
+        run: |
+          if [ -f package-lock.json ]; then
+            npm ci --no-audit --no-fund
+          else
+            npm install --no-audit --no-fund --legacy-peer-deps
+          fi
+          npm run build
+          rm -rf android/app/src/main/assets/www
+          mkdir -p android/app/src/main/assets/www
+          cp -r dist/. android/app/src/main/assets/www/
+          echo "Bundled web assets count: $(find android/app/src/main/assets/www -type f | wc -l)"
+
       - name: Set up JDK 17
         uses: actions/setup-java@v4
         with:

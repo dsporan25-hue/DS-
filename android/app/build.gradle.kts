@@ -113,6 +113,9 @@ dependencies {
     // Networking for backend AI endpoints (optional hosted URL)
     implementation("com.squareup.okhttp3:okhttp:4.12.0")
 
+    // WebViewAssetLoader for serving bundled web studio UI over https://appassets.androidplatform.net
+    implementation("androidx.webkit:webkit:1.12.1")
+
     debugImplementation("androidx.compose.ui:ui-tooling")
     testImplementation("junit:junit:4.13.2")
 }

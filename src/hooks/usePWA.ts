@@ -11,7 +11,11 @@ export function usePWAInstall() {
   const [isIOS, setIsIOS] = useState(false);
 
   useEffect(() => {
+    const isBundledAndroid =
+      window.location.hostname === 'appassets.androidplatform.net' ||
+      Boolean((window as unknown as { AndroidBridge?: unknown }).AndroidBridge);
     const isStandalone =
+      isBundledAndroid ||
       window.matchMedia('(display-mode: standalone)').matches ||
       (window.navigator as unknown as { standalone?: boolean }).standalone === true;
     setIsInstalled(isStandalone);

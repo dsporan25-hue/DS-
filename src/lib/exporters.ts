@@ -34,6 +34,25 @@ function pad2(n: number): string {
 }
 
 export function triggerDownload(blob: Blob, fileName: string) {
+  const bridge = (
+    window as unknown as {
+      AndroidBridge?: {
+        saveBase64File?: (base64: string, mimeType: string, name: string) => void;
+      };
+    }
+  ).AndroidBridge;
+
+  if (bridge?.saveBase64File) {
+    const reader = new FileReader();
+    reader.onloadend = () => {
+      const dataUrl = String(reader.result || '');
+      const base64 = dataUrl.includes(',') ? dataUrl.split(',')[1] : dataUrl;
+      bridge.saveBase64File?.(base64, blob.type || 'application/octet-stream', fileName);
+    };
+    reader.readAsDataURL(blob);
+    return;
+  }
+
   const url = URL.createObjectURL(blob);
   const a = document.createElement('a');
   a.href = url;
