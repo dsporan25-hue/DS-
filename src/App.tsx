@@ -44,6 +44,7 @@ import {
   saveSeason,
   saveSettings,
   saveTranslation,
+  STUDIO_IMAGES,
   purgeDemoData,
   uid,
 } from './lib/db';
@@ -53,7 +54,7 @@ import { useOnlineStatus } from './hooks/usePWA';
 import { useStoryPlayer } from './hooks/useStoryPlayer';
 import { SplashScreen } from './components/SplashScreen';
 import { CreateStoryModal } from './components/CreateStoryModal';
-import { LanguageSwitcher } from './components/LanguageSwitcher';
+import { LanguageSwitcher, QuickBnEnToggle } from './components/LanguageSwitcher';
 import { StudioImage } from './components/StudioImage';
 import { StoryAudioPlayer } from './components/StoryAudioPlayer';
 import { DashboardView } from './components/DashboardView';
@@ -128,8 +129,9 @@ export default function App() {
   }, [refreshData]);
 
   // Apply theme & document direction (RTL when Arabic UI selected)
-  const uiMeta = getLanguageMeta(data.settings.uiLanguage || 'English');
-  const t = getUiStrings(data.settings.uiLanguage || 'English');
+  const uiLang = data.settings.uiLanguage || 'English';
+  const uiMeta = getLanguageMeta(uiLang);
+  const t = getUiStrings(uiLang);
 
   useEffect(() => {
     const root = document.documentElement;
@@ -426,7 +428,12 @@ export default function App() {
   if (loading) {
     return (
       <div className="flex min-h-screen items-center justify-center bg-[#07070A] text-white">
-        <div className="text-center">
+        <div className="flex flex-col items-center text-center">
+          <img
+            src={STUDIO_IMAGES.logo}
+            alt="PORAN STORY AI"
+            className="mb-4 h-16 w-16 rounded-2xl border border-[#252734] object-cover shadow-lg shadow-[#FF2D46]/15"
+          />
           <div className="font-display text-4xl font-bold tracking-wider">PORAN STORY AI</div>
           <p className="mt-2 text-xs text-neutral-400">Poran Studio...</p>
         </div>
@@ -436,7 +443,13 @@ export default function App() {
 
   return (
     <div className="min-h-screen bg-[#F5F6FA] text-neutral-900 dark:bg-[#07070A] dark:text-[#F4F5F8]">
-      {showSplash && <SplashScreen onEnter={handleEnterSplash} />}
+      {showSplash && (
+        <SplashScreen
+          uiLanguage={uiLang}
+          onChangeLanguage={handleSwitchUiLanguage}
+          onEnter={handleEnterSplash}
+        />
+      )}
 
       <div className="flex min-h-screen">
         {/* Redesigned Floating Studio Sidebar (Desktop) */}
@@ -444,9 +457,16 @@ export default function App() {
           <div className="flex h-16 items-center justify-between px-5 border-b border-neutral-200 dark:border-[#252734]">
             <button
               onClick={() => setActiveView('dashboard')}
-              className="font-display text-2xl font-bold tracking-wide text-neutral-900 dark:text-white whitespace-nowrap cursor-pointer"
+              className="flex items-center gap-2.5 font-display text-2xl font-bold tracking-wide text-neutral-900 dark:text-white whitespace-nowrap cursor-pointer"
             >
-              PORAN <span className="text-[#FF2D46]">STORY</span>
+              <img
+                src={STUDIO_IMAGES.logo}
+                alt="PORAN STORY AI"
+                className="h-8 w-8 rounded-lg border border-neutral-200 dark:border-[#252734] object-cover shrink-0"
+              />
+              <span>
+                PORAN <span className="text-[#FF2D46]">STORY</span>
+              </span>
             </button>
           </div>
 
@@ -513,8 +533,18 @@ export default function App() {
           </nav>
 
           <div className="border-t border-neutral-200 p-4 space-y-2.5 text-[11px] dark:border-[#252734]">
+            <div className="flex items-center justify-between gap-2">
+              <span className="text-[10px] font-semibold text-neutral-500 font-story truncate">
+                {uiLang === 'Bengali' ? 'দ্রুত ভাষা' : 'Quick'}
+              </span>
+              <QuickBnEnToggle
+                value={uiLang}
+                onChange={handleSwitchUiLanguage}
+                size="sm"
+              />
+            </div>
             <LanguageSwitcher
-              value={data.settings.uiLanguage || 'English'}
+              value={uiLang}
               onChange={handleSwitchUiLanguage}
               label={t.uiLanguageSetting}
               align="left"
@@ -531,11 +561,22 @@ export default function App() {
         {/* Main Content Column */}
         <div className="flex flex-1 flex-col min-w-0 studio-canvas">
           {/* Persistent Top Bar on EVERY page with Global Language Switcher */}
-          <header className="sticky top-0 z-30 flex h-14 items-center justify-between gap-3 border-b border-neutral-200/80 bg-white/90 px-4 backdrop-blur-md lg:h-16 lg:px-8 dark:border-[#252734] dark:bg-[#07070A]/85">
-            <div className="flex items-center gap-3 min-w-0">
-              <span className="font-display text-xl font-bold tracking-wide text-neutral-900 lg:hidden dark:text-white whitespace-nowrap">
-                PORAN <span className="text-[#FF2D46]">AI</span>
-              </span>
+          <header className="sticky top-0 z-30 flex h-14 items-center justify-between gap-2 sm:gap-3 border-b border-neutral-200/80 bg-white/90 px-3 sm:px-4 backdrop-blur-md lg:h-16 lg:px-8 dark:border-[#252734] dark:bg-[#07070A]/85">
+            <div className="flex items-center gap-2 sm:gap-3 min-w-0">
+              <button
+                onClick={() => setActiveView('dashboard')}
+                className="flex items-center gap-2 lg:hidden shrink-0 cursor-pointer"
+                aria-label="PORAN STORY AI"
+              >
+                <img
+                  src={STUDIO_IMAGES.logo}
+                  alt="PORAN STORY AI"
+                  className="h-8 w-8 rounded-lg border border-neutral-200 dark:border-[#252734] object-cover shrink-0"
+                />
+                <span className="hidden sm:inline font-display text-xl font-bold tracking-wide text-neutral-900 dark:text-white whitespace-nowrap">
+                  PORAN <span className="text-[#FF2D46]">AI</span>
+                </span>
+              </button>
               <span className="hidden lg:block font-story truncate text-sm font-semibold text-neutral-700 dark:text-neutral-200">
                 {navItems.find((n) => n.id === activeView)?.label}
                 {activeProject && activeView !== 'stories' && activeView !== 'settings'
@@ -544,18 +585,25 @@ export default function App() {
               </span>
             </div>
 
-            <div className="flex items-center gap-2 sm:gap-3 shrink-0">
+            <div className="flex items-center gap-1.5 sm:gap-2.5 shrink-0">
               <span
-                className={`hidden sm:inline text-xs font-medium whitespace-nowrap lg:hidden ${
+                className={`hidden md:inline text-xs font-medium whitespace-nowrap lg:hidden ${
                   isOffline ? 'text-amber-500' : 'text-green-600 dark:text-green-400'
                 }`}
               >
                 {isOffline ? t.offlineShort : t.onlineShort}
               </span>
 
-              {/* Global Language Option visible on EVERY menu and EVERY page! */}
+              {/* One-tap বাংলা / EN Switcher visible on EVERY page */}
+              <QuickBnEnToggle
+                value={uiLang}
+                onChange={handleSwitchUiLanguage}
+                size="sm"
+              />
+
+              {/* Global 13-Language Option visible on EVERY menu and EVERY page! */}
               <LanguageSwitcher
-                value={data.settings.uiLanguage || 'English'}
+                value={uiLang}
                 onChange={handleSwitchUiLanguage}
                 label={t.uiLanguageSetting}
                 compact
@@ -564,7 +612,8 @@ export default function App() {
 
               <button
                 onClick={() => setStoryModal({ open: true, editing: null })}
-                className="inline-flex min-h-[38px] items-center gap-1.5 rounded-xl bg-[#FF2D46] px-3.5 sm:px-4 py-2 text-xs font-semibold text-white hover:bg-[#E0243C] whitespace-nowrap cursor-pointer"
+                aria-label={t.newStory}
+                className="inline-flex min-h-[36px] sm:min-h-[38px] items-center gap-1.5 rounded-xl bg-[#FF2D46] px-2.5 sm:px-4 py-2 text-xs font-semibold text-white hover:bg-[#E0243C] whitespace-nowrap cursor-pointer shrink-0"
               >
                 <Plus className="h-3.5 w-3.5" />
                 <span className="hidden sm:inline font-story">{t.newStory}</span>
@@ -584,6 +633,7 @@ export default function App() {
                 pages={data.pages}
                 translations={data.translations}
                 t={t}
+                uiLanguage={uiLang}
                 onNavigate={setActiveView}
                 onOpenCreateStory={() => setStoryModal({ open: true, editing: null })}
                 onSelectProjectAndOpen={selectProjectAndOpen}
@@ -601,6 +651,7 @@ export default function App() {
                 episodes={data.episodes}
                 pages={data.pages}
                 activeProjectId={activeProject?.id}
+                uiLanguage={uiLang}
                 onOpenProject={(id) => selectProjectAndOpen(id)}
                 onCreateNew={() => setStoryModal({ open: true, editing: null })}
                 onEditProject={(proj) => setStoryModal({ open: true, editing: proj })}
@@ -613,6 +664,7 @@ export default function App() {
                 project={activeProject}
                 characters={data.characters}
                 isOffline={isOffline}
+                uiLanguage={uiLang}
                 onSaveCharacter={handleSaveCharacter}
                 onDeleteCharacter={handleDeleteCharacter}
                 onNotify={notify}
@@ -624,6 +676,7 @@ export default function App() {
                 seasons={data.seasons}
                 episodes={data.episodes}
                 pages={data.pages}
+                uiLanguage={uiLang}
                 onAddSeason={handleAddSeason}
                 onRenameSeason={handleRenameSeason}
                 onDeleteSeason={handleDeleteSeason}
@@ -691,6 +744,7 @@ export default function App() {
                 characters={data.characters}
                 translations={data.translations}
                 isOffline={isOffline}
+                uiLanguage={uiLang}
                 onSaveTranslation={handleSaveTranslation}
                 onDeleteTranslation={handleDeleteTranslation}
                 onNotify={notify}
@@ -707,6 +761,7 @@ export default function App() {
                 defaultEngine={data.settings.defaultVoiceEngine}
                 defaultAiVoice={data.settings.defaultAiVoice}
                 isOffline={isOffline}
+                uiLanguage={uiLang}
                 onSaveAudio={handleSaveAudio}
                 onDeleteAudio={handleDeleteAudio}
                 onNotify={notify}
@@ -723,6 +778,7 @@ export default function App() {
                 translations={data.translations}
                 audioList={data.audio}
                 exportsHistory={data.exports}
+                uiLanguage={uiLang}
                 onRecordExport={handleRecordExport}
                 onNotify={notify}
               />
@@ -793,16 +849,23 @@ export default function App() {
             onClick={(e) => e.stopPropagation()}
           >
             <div className="mx-auto mb-4 h-1 w-10 rounded-full bg-neutral-300 dark:bg-neutral-700" />
-            <div className="mb-4 flex items-center justify-between">
+            <div className="mb-4 flex flex-wrap items-center justify-between gap-2">
               <span className="text-xs font-semibold text-neutral-500 font-story">
                 {t.uiLanguageSetting}
               </span>
-              <LanguageSwitcher
-                value={data.settings.uiLanguage || 'English'}
-                onChange={handleSwitchUiLanguage}
-                compact
-                align="right"
-              />
+              <div className="flex items-center gap-2">
+                <QuickBnEnToggle
+                  value={uiLang}
+                  onChange={handleSwitchUiLanguage}
+                  size="sm"
+                />
+                <LanguageSwitcher
+                  value={uiLang}
+                  onChange={handleSwitchUiLanguage}
+                  compact
+                  align="right"
+                />
+              </div>
             </div>
             <div className="grid grid-cols-2 gap-2.5">
               {(
@@ -842,6 +905,7 @@ export default function App() {
         <CreateStoryModal
           initialProject={storyModal.editing}
           defaultLanguage={data.settings.defaultStoryLanguage}
+          uiLanguage={uiLang}
           onClose={() => setStoryModal({ open: false, editing: null })}
           onSave={handleSaveProject}
         />

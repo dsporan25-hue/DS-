@@ -33,6 +33,7 @@ interface ExportCenterViewProps {
   translations: PageTranslation[];
   audioList: AudioNarration[];
   exportsHistory: ExportRecord[];
+  uiLanguage: string;
   onRecordExport: (record: Omit<ExportRecord, 'id' | 'createdAt'>) => void;
   onNotify: (msg: string, tone?: 'info' | 'error' | 'success') => void;
 }
@@ -47,9 +48,12 @@ export const ExportCenterView: React.FC<ExportCenterViewProps> = ({
   translations,
   audioList,
   exportsHistory,
+  uiLanguage,
   onRecordExport,
   onNotify,
 }) => {
+  const isBn = uiLanguage === 'Bengali';
+  const tr = (en: string, bn: string) => (isBn ? bn : en);
   const [selectedLanguages, setSelectedLanguages] = useState<string[]>(
     project ? [project.primaryLanguage, 'English'] : ['Bengali', 'English']
   );
@@ -57,8 +61,11 @@ export const ExportCenterView: React.FC<ExportCenterViewProps> = ({
 
   if (!project) {
     return (
-      <div className="mx-auto max-w-4xl py-16 text-center text-sm text-neutral-500">
-        Select or create a story project first to export files.
+      <div className="font-story mx-auto max-w-4xl py-16 text-center text-sm text-neutral-500">
+        {tr(
+          'Select or create a story project first to export files.',
+          'ফাইল এক্সপোর্ট করতে প্রথমে একটি গল্প তৈরি বা নির্বাচন করুন।'
+        )}
       </div>
     );
   }
@@ -203,32 +210,35 @@ export const ExportCenterView: React.FC<ExportCenterViewProps> = ({
     <div className="mx-auto max-w-6xl space-y-6 pb-10">
       <div>
         <p className="text-xs font-medium text-[#FF2D46]">{project.title}</p>
-        <h1 className="font-display text-3xl sm:text-4xl font-bold text-neutral-900 dark:text-white">
-          Export Center
+        <h1 className="font-display font-story text-3xl sm:text-4xl font-bold text-neutral-900 dark:text-white">
+          {tr('Export Center', 'এক্সপোর্ট সেন্টার')}
         </h1>
-        <p className="mt-1 text-sm text-neutral-500 dark:text-neutral-400">
-          Generate real Unicode TXT, Word DOCX, printable PDF, organized multilingual ZIP archives with audio, full backups, or an Android Studio Kotlin starter project.
+        <p className="font-story mt-1 text-sm text-neutral-500 dark:text-neutral-400">
+          {tr(
+            'Generate real Unicode TXT, Word DOCX, printable PDF, organized multilingual ZIP archives with audio, full backups, or an Android Studio Kotlin starter project.',
+            'ইউনিকোড TXT, Word DOCX, প্রিন্টেবল PDF, অডিওসহ বহুভাষিক ZIP, সম্পূর্ণ ব্যাকআপ অথবা অ্যান্ড্রয়েড স্টার্টার প্রজেক্ট এক্সপোর্ট করুন।'
+          )}
         </p>
       </div>
 
       {/* Language Picker */}
       <section className="rounded-2xl border border-neutral-200 bg-white p-5 dark:border-[#26262D] dark:bg-[#121215]">
         <div className="mb-3 flex flex-wrap items-center justify-between gap-2">
-          <h2 className="text-sm font-semibold text-neutral-900 dark:text-white">
-            Included Languages ({selectedLanguages.length})
+          <h2 className="font-story text-sm font-semibold text-neutral-900 dark:text-white">
+            {tr('Included Languages', 'অন্তর্ভুক্ত ভাষাসমূহ')} ({selectedLanguages.length})
           </h2>
-          <div className="flex gap-3 text-xs">
+          <div className="flex gap-3 text-xs font-story">
             <button
               onClick={() => setSelectedLanguages(SUPPORTED_LANGUAGES.map((l) => l.name))}
               className="text-[#FF2D46] hover:underline cursor-pointer"
             >
-              Select all
+              {tr('Select all', 'সব বাছাই করুন')}
             </button>
             <button
               onClick={() => setSelectedLanguages([project.primaryLanguage])}
               className="text-neutral-500 hover:underline cursor-pointer"
             >
-              Original only
+              {tr('Original only', 'শুধু মূল ভাষা')}
             </button>
           </div>
         </div>
@@ -330,7 +340,7 @@ export const ExportCenterView: React.FC<ExportCenterViewProps> = ({
                 }`}
               >
                 {busy ? <Loader2 className="h-3.5 w-3.5 animate-spin" /> : <Download className="h-3.5 w-3.5" />}
-                Export {card.format}
+                {tr('Export', 'এক্সপোর্ট')} {card.format}
               </button>
             </div>
           );
@@ -340,13 +350,13 @@ export const ExportCenterView: React.FC<ExportCenterViewProps> = ({
       {/* Export History */}
       <section className="rounded-2xl border border-neutral-200 bg-white overflow-hidden dark:border-[#26262D] dark:bg-[#121215]">
         <div className="border-b border-neutral-200 px-5 py-3.5 dark:border-[#26262D]">
-          <h2 className="text-sm font-semibold text-neutral-900 dark:text-white">
-            Export History
+          <h2 className="font-story text-sm font-semibold text-neutral-900 dark:text-white">
+            {tr('Export History', 'এক্সপোর্ট ইতিহাস')}
           </h2>
         </div>
         {exportsHistory.length === 0 ? (
-          <div className="p-6 text-center text-xs text-neutral-500">
-            No exports recorded yet.
+          <div className="font-story p-6 text-center text-xs text-neutral-500">
+            {tr('No exports recorded yet.', 'এখনো কোনো ফাইল এক্সপোর্ট করা হয়নি।')}
           </div>
         ) : (
           <div className="overflow-x-auto">

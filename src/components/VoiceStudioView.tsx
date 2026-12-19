@@ -35,6 +35,7 @@ interface VoiceStudioViewProps {
   defaultEngine: 'online' | 'offline';
   defaultAiVoice: string;
   isOffline: boolean;
+  uiLanguage: string;
   onSaveAudio: (audio: AudioNarration) => void;
   onDeleteAudio: (id: string) => void;
   onNotify: (msg: string, tone?: 'info' | 'error' | 'success') => void;
@@ -50,10 +51,13 @@ export const VoiceStudioView: React.FC<VoiceStudioViewProps> = ({
   defaultEngine,
   defaultAiVoice,
   isOffline,
+  uiLanguage,
   onSaveAudio,
   onDeleteAudio,
   onNotify,
 }) => {
+  const isBn = uiLanguage === 'Bengali';
+  const tr = (en: string, bn: string) => (isBn ? bn : en);
   const [engine, setEngine] = useState<'online' | 'offline'>(isOffline ? 'offline' : defaultEngine);
   const [language, setLanguage] = useState(defaultLanguage || 'Bengali');
   const [aiVoice, setAiVoice] = useState(defaultAiVoice || 'Charon');
@@ -95,8 +99,11 @@ export const VoiceStudioView: React.FC<VoiceStudioViewProps> = ({
 
   if (!project) {
     return (
-      <div className="mx-auto max-w-4xl py-16 text-center text-sm text-neutral-500">
-        Select or create a story project first to open the Voice Studio.
+      <div className="font-story mx-auto max-w-4xl py-16 text-center text-sm text-neutral-500">
+        {tr(
+          'Select or create a story project first to open the Voice Studio.',
+          'ভয়েস স্টুডিও খুলতে প্রথমে একটি গল্প তৈরি বা নির্বাচন করুন।'
+        )}
       </div>
     );
   }
@@ -251,11 +258,14 @@ export const VoiceStudioView: React.FC<VoiceStudioViewProps> = ({
     <div className="mx-auto max-w-6xl space-y-6 pb-10">
       <div>
         <p className="text-xs font-medium text-[#FF2D46]">{project.title}</p>
-        <h1 className="font-display text-3xl sm:text-4xl font-bold text-neutral-900 dark:text-white">
-          Voice Studio (Online &amp; Offline)
+        <h1 className="font-display font-story text-3xl sm:text-4xl font-bold text-neutral-900 dark:text-white">
+          {tr('Voice Studio (Online & Offline)', 'ভয়েস স্টুডিও (অনলাইন ও অফলাইন)')}
         </h1>
-        <p className="mt-1 text-sm text-neutral-500 dark:text-neutral-400">
-          Generate natural downloadable AI narration via Gemini TTS, or use installed offline device voices without internet.
+        <p className="font-story mt-1 text-sm text-neutral-500 dark:text-neutral-400">
+          {tr(
+            'Generate natural downloadable AI narration via Gemini TTS, or use installed offline device voices without internet.',
+            'ইন্টারনেট থাকলে এআই ভয়েস তৈরি ও ডাউনলোড করুন, অথবা অফলাইনে ডিভাইসের ভয়েস দিয়ে গল্প শুনুন।'
+          )}
         </p>
       </div>
 
@@ -265,32 +275,32 @@ export const VoiceStudioView: React.FC<VoiceStudioViewProps> = ({
           <div className="grid grid-cols-2 gap-2 rounded-xl bg-neutral-100 p-1 dark:bg-[#0A0A0B]">
             <button
               onClick={() => setEngine('online')}
-              className={`flex min-h-[40px] items-center justify-center gap-2 rounded-lg text-xs font-semibold transition-colors cursor-pointer ${
+              className={`font-story flex min-h-[40px] items-center justify-center gap-2 rounded-lg text-xs font-semibold transition-colors cursor-pointer ${
                 engine === 'online'
                   ? 'bg-white text-neutral-900 shadow-sm dark:bg-[#1A1A1F] dark:text-white'
                   : 'text-neutral-500'
               }`}
             >
               <Wifi className="h-3.5 w-3.5" />
-              Online AI Voice
+              {tr('Online AI Voice', 'অনলাইন এআই ভয়েস')}
             </button>
             <button
               onClick={() => setEngine('offline')}
-              className={`flex min-h-[40px] items-center justify-center gap-2 rounded-lg text-xs font-semibold transition-colors cursor-pointer ${
+              className={`font-story flex min-h-[40px] items-center justify-center gap-2 rounded-lg text-xs font-semibold transition-colors cursor-pointer ${
                 engine === 'offline'
                   ? 'bg-white text-neutral-900 shadow-sm dark:bg-[#1A1A1F] dark:text-white'
                   : 'text-neutral-500'
               }`}
             >
               <WifiOff className="h-3.5 w-3.5" />
-              Offline Device TTS
+              {tr('Offline Device TTS', 'অফলাইন ডিভাইস ভয়েস')}
             </button>
           </div>
 
           <div className="grid gap-4 sm:grid-cols-2">
             <div>
-              <label className="mb-1.5 block text-xs font-semibold text-neutral-700 dark:text-neutral-300">
-                Story Page
+              <label className="font-story mb-1.5 block text-xs font-semibold text-neutral-700 dark:text-neutral-300">
+                {tr('Story Page', 'গল্পের পৃষ্ঠা')}
               </label>
               <select
                 value={activePage?.id || ''}
@@ -308,8 +318,8 @@ export const VoiceStudioView: React.FC<VoiceStudioViewProps> = ({
               </select>
             </div>
             <div>
-              <label className="mb-1.5 block text-xs font-semibold text-neutral-700 dark:text-neutral-300">
-                Narration Language
+              <label className="font-story mb-1.5 block text-xs font-semibold text-neutral-700 dark:text-neutral-300">
+                {tr('Narration Language', 'পাঠের ভাষা')}
               </label>
               <select
                 value={language}
@@ -370,14 +380,16 @@ export const VoiceStudioView: React.FC<VoiceStudioViewProps> = ({
                 ) : (
                   <Volume2 className="h-4 w-4" />
                 )}
-                {generating ? 'Generating WAV Audio...' : 'Generate AI Narration'}
+                {generating
+                  ? tr('Generating WAV Audio...', 'অডিও তৈরি হচ্ছে...')
+                  : tr('Generate AI Narration', 'এআই ভয়েস তৈরি করুন')}
               </button>
             </div>
           ) : (
             <div className="space-y-4">
               <div className="rounded-xl border border-neutral-200 bg-neutral-50 p-4 text-xs dark:border-[#26262D] dark:bg-[#0A0A0B]">
-                <div className="font-semibold text-neutral-900 dark:text-white">
-                  Installed Device Voices for {language}: {matchingOfflineVoices.length}
+                <div className="font-story font-semibold text-neutral-900 dark:text-white">
+                  {tr('Installed Device Voices for', 'ডিভাইসে পাওয়া ভয়েস')} {language}: {matchingOfflineVoices.length}
                 </div>
                 {matchingOfflineVoices.length > 0 ? (
                   <select
@@ -392,8 +404,11 @@ export const VoiceStudioView: React.FC<VoiceStudioViewProps> = ({
                     ))}
                   </select>
                 ) : (
-                  <p className="mt-1.5 leading-relaxed text-neutral-600 dark:text-neutral-400">
-                    No local voice pack was detected for {language} on this device. On Android, install it via Settings → Accessibility → Text-to-speech output → Google Speech Services → Install voice data.
+                  <p className="font-story mt-1.5 leading-relaxed text-neutral-600 dark:text-neutral-400">
+                    {tr(
+                      `No local voice pack was detected for ${language} on this device. On Android, install it via Settings → Accessibility → Text-to-speech output → Google Speech Services → Install voice data.`,
+                      `এই ডিভাইসে ${language} ভাষার অফলাইন ভয়েস প্যাক পাওয়া যায়নি। Android-এ Settings → Accessibility → Text-to-speech output থেকে ভয়েস প্যাক ডাউনলোড করুন।`
+                    )}
                   </p>
                 )}
               </div>
@@ -401,10 +416,10 @@ export const VoiceStudioView: React.FC<VoiceStudioViewProps> = ({
               <button
                 onClick={handleSpeakOffline}
                 disabled={!textToNarrate.trim()}
-                className="inline-flex min-h-[46px] w-full items-center justify-center gap-2 rounded-xl bg-[#FF2D46] px-5 py-2.5 text-sm font-semibold text-white hover:bg-[#E0243C] disabled:opacity-50 cursor-pointer"
+                className="font-story inline-flex min-h-[46px] w-full items-center justify-center gap-2 rounded-xl bg-[#FF2D46] px-5 py-2.5 text-sm font-semibold text-white hover:bg-[#E0243C] disabled:opacity-50 cursor-pointer"
               >
                 <Play className="h-4 w-4" />
-                Speak with Device Engine
+                {tr('Speak with Device Engine', 'ডিভাইস ভয়েসে শুনুন')}
               </button>
             </div>
           )}
@@ -415,36 +430,36 @@ export const VoiceStudioView: React.FC<VoiceStudioViewProps> = ({
               {playingId && (
                 <button
                   onClick={handleTogglePauseOnline}
-                  className="inline-flex min-h-[38px] items-center gap-1.5 rounded-lg border border-neutral-300 px-3 text-xs font-semibold dark:border-[#26262D] cursor-pointer"
+                  className="font-story inline-flex min-h-[38px] items-center gap-1.5 rounded-lg border border-neutral-300 px-3 text-xs font-semibold dark:border-[#26262D] cursor-pointer"
                 >
                   {paused ? <Play className="h-3.5 w-3.5" /> : <Pause className="h-3.5 w-3.5" />}
-                  {paused ? 'Resume' : 'Pause'}
+                  {paused ? tr('Resume', 'চালু করুন') : tr('Pause', 'বিরতি')}
                 </button>
               )}
               {(playingId || offlineSpeaking) && (
                 <button
                   onClick={handleStopAll}
-                  className="inline-flex min-h-[38px] items-center gap-1.5 rounded-lg border border-neutral-300 px-3 text-xs font-semibold dark:border-[#26262D] cursor-pointer"
+                  className="font-story inline-flex min-h-[38px] items-center gap-1.5 rounded-lg border border-neutral-300 px-3 text-xs font-semibold dark:border-[#26262D] cursor-pointer"
                 >
                   <Square className="h-3.5 w-3.5" />
-                  Stop
+                  {tr('Stop', 'থামান')}
                 </button>
               )}
               <button
                 onClick={() => setRepeat((r) => !r)}
-                className={`inline-flex min-h-[38px] items-center gap-1.5 rounded-lg border px-3 text-xs font-semibold cursor-pointer ${
+                className={`font-story inline-flex min-h-[38px] items-center gap-1.5 rounded-lg border px-3 text-xs font-semibold cursor-pointer ${
                   repeat
                     ? 'border-[#FF2D46] bg-[#FF2D46]/10 text-[#FF2D46]'
                     : 'border-neutral-300 text-neutral-600 dark:border-[#26262D] dark:text-neutral-300'
                 }`}
               >
                 <Repeat className="h-3.5 w-3.5" />
-                Repeat
+                {tr('Repeat', 'বারবার চালান')}
               </button>
             </div>
 
             <div className="flex items-center gap-2 text-xs">
-              <span className="text-neutral-500">Speed</span>
+              <span className="font-story text-neutral-500">{tr('Speed', 'গতি')}</span>
               <input
                 type="range"
                 min={0.5}
@@ -465,12 +480,18 @@ export const VoiceStudioView: React.FC<VoiceStudioViewProps> = ({
           </div>
 
           <div className="rounded-xl bg-neutral-50 p-4 dark:bg-[#0A0A0B]">
-            <div className="text-[11px] font-semibold text-neutral-500">Selected Page Text Preview</div>
+            <div className="font-story text-[11px] font-semibold text-neutral-500">
+              {tr('Selected Page Text Preview', 'নির্বাচিত পৃষ্ঠার লেখা')}
+            </div>
             <p
               dir={langMeta.dir}
               className="font-story mt-1.5 max-h-40 overflow-y-auto whitespace-pre-wrap text-xs leading-relaxed text-neutral-700 dark:text-neutral-300"
             >
-              {textToNarrate || `No ${language} content for this page yet. Translate it in Translation Studio first.`}
+              {textToNarrate ||
+                tr(
+                  `No ${language} content for this page yet. Translate it in Translation Studio first.`,
+                  `এই পৃষ্ঠায় এখনো ${language} ভাষার লেখা নেই। আগে অনুবাদ স্টুডিও থেকে অনুবাদ করুন।`
+                )}
             </p>
           </div>
         </section>
@@ -478,16 +499,19 @@ export const VoiceStudioView: React.FC<VoiceStudioViewProps> = ({
         {/* Saved Audio Library & Voice Pack Status */}
         <aside className="lg:col-span-5 space-y-5">
           <section className="rounded-2xl border border-neutral-200 bg-white p-5 dark:border-[#26262D] dark:bg-[#121215]">
-            <h2 className="text-base font-semibold text-neutral-900 dark:text-white">
-              Saved AI Audio Clips ({projAudio.length})
+            <h2 className="font-story text-base font-semibold text-neutral-900 dark:text-white">
+              {tr('Saved AI Audio Clips', 'সংরক্ষিত অডিও ক্লিপ')} ({projAudio.length})
             </h2>
-            <p className="mt-0.5 text-xs text-neutral-500">
-              Stored offline in your browser and included in ZIP exports.
+            <p className="font-story mt-0.5 text-xs text-neutral-500">
+              {tr(
+                'Stored offline in your browser and included in ZIP exports.',
+                'ব্রাউজারে অফলাইনে সংরক্ষিত থাকে এবং ZIP এক্সপোর্টে যুক্ত হয়।'
+              )}
             </p>
 
             {projAudio.length === 0 ? (
-              <p className="py-6 text-center text-xs text-neutral-500">
-                No audio clips generated yet.
+              <p className="font-story py-6 text-center text-xs text-neutral-500">
+                {tr('No audio clips generated yet.', 'এখনো কোনো অডিও ক্লিপ তৈরি হয়নি।')}
               </p>
             ) : (
               <div className="mt-4 space-y-2.5 max-h-[320px] overflow-y-auto">

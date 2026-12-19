@@ -6,6 +6,7 @@ import { StudioImage } from './StudioImage';
 interface CreateStoryModalProps {
   initialProject?: Project | null;
   defaultLanguage?: string;
+  uiLanguage: string;
   onClose: () => void;
   onSave: (data: Omit<Project, 'id' | 'createdAt' | 'updatedAt'>, existingId?: string) => void;
 }
@@ -13,9 +14,12 @@ interface CreateStoryModalProps {
 export const CreateStoryModal: React.FC<CreateStoryModalProps> = ({
   initialProject,
   defaultLanguage = 'Bengali',
+  uiLanguage,
   onClose,
   onSave,
 }) => {
+  const isBn = uiLanguage === 'Bengali';
+  const tr = (en: string, bn: string) => (isBn ? bn : en);
   const [title, setTitle] = useState(initialProject?.title || '');
   const [genre, setGenre] = useState(initialProject?.genre || 'Action / Fantasy Manga');
   const [primaryLanguage, setPrimaryLanguage] = useState(
@@ -31,7 +35,7 @@ export const CreateStoryModal: React.FC<CreateStoryModalProps> = ({
     const file = e.target.files?.[0];
     if (!file) return;
     if (file.size > 4 * 1024 * 1024) {
-      setError('Cover image must be under 4 MB.');
+      setError(tr('Cover image must be under 4 MB.', 'কভার ছবিটি ৪ MB-এর নিচে হতে হবে।'));
       return;
     }
     const reader = new FileReader();
@@ -44,7 +48,7 @@ export const CreateStoryModal: React.FC<CreateStoryModalProps> = ({
   const handleSubmit = (e: React.FormEvent) => {
     e.preventDefault();
     if (!title.trim()) {
-      setError('Please enter a story title.');
+      setError(tr('Please enter a story title.', 'অনুগ্রহ করে গল্পের নাম লিখুন।'));
       return;
     }
     onSave(
@@ -65,11 +69,16 @@ export const CreateStoryModal: React.FC<CreateStoryModalProps> = ({
       <div className="max-h-[92vh] w-full max-w-2xl overflow-y-auto rounded-2xl border border-neutral-200 bg-white p-6 dark:border-[#26262D] dark:bg-[#121215]">
         <div className="flex items-center justify-between gap-4 border-b border-neutral-200 pb-4 dark:border-[#26262D]">
           <div>
-            <h2 className="font-display text-2xl font-bold text-neutral-900 dark:text-white">
-              {initialProject ? 'Edit Story Project' : 'Create New Story'}
+            <h2 className="font-display font-story text-2xl font-bold text-neutral-900 dark:text-white">
+              {initialProject
+                ? tr('Edit Story Project', 'গল্পের তথ্য সম্পাদনা')
+                : tr('Create New Story', 'নতুন গল্প তৈরি করুন')}
             </h2>
-            <p className="text-xs text-neutral-500 dark:text-neutral-400">
-              Your original manuscript stays saved locally first.
+            <p className="font-story text-xs text-neutral-500 dark:text-neutral-400">
+              {tr(
+                'Your original manuscript stays saved locally first.',
+                'আপনার মূল লেখাটি প্রথমেই আপনার ডিভাইসে নিরাপদে সংরক্ষিত থাকে।'
+              )}
             </p>
           </div>
           <button
@@ -90,21 +99,21 @@ export const CreateStoryModal: React.FC<CreateStoryModalProps> = ({
 
           <div className="grid gap-4 sm:grid-cols-2">
             <div>
-              <label className="mb-1.5 block text-xs font-semibold text-neutral-700 dark:text-neutral-300">
-                Story Title
+              <label className="font-story mb-1.5 block text-xs font-semibold text-neutral-700 dark:text-neutral-300">
+                {tr('Story Title', 'গল্পের নাম')}
               </label>
               <input
                 type="text"
                 value={title}
                 onChange={(e) => setTitle(e.target.value)}
-                placeholder="Enter your story title"
-                className="w-full rounded-xl border border-neutral-300 bg-neutral-50 px-3.5 py-2.5 text-sm text-neutral-900 outline-none focus:border-[#FF2D46] dark:border-[#26262D] dark:bg-[#0A0A0B] dark:text-white"
+                placeholder={tr('Enter your story title', 'আপনার গল্পের নাম লিখুন')}
+                className="font-story w-full rounded-xl border border-neutral-300 bg-neutral-50 px-3.5 py-2.5 text-sm text-neutral-900 outline-none focus:border-[#FF2D46] dark:border-[#26262D] dark:bg-[#0A0A0B] dark:text-white"
               />
             </div>
 
             <div>
-              <label className="mb-1.5 block text-xs font-semibold text-neutral-700 dark:text-neutral-300">
-                Primary Writing Language
+              <label className="font-story mb-1.5 block text-xs font-semibold text-neutral-700 dark:text-neutral-300">
+                {tr('Primary Writing Language', 'মূল লেখার ভাষা')}
               </label>
               <select
                 value={primaryLanguage}
@@ -121,54 +130,66 @@ export const CreateStoryModal: React.FC<CreateStoryModalProps> = ({
           </div>
 
           <div>
-            <label className="mb-1.5 block text-xs font-semibold text-neutral-700 dark:text-neutral-300">
-              Genre / Style
+            <label className="font-story mb-1.5 block text-xs font-semibold text-neutral-700 dark:text-neutral-300">
+              {tr('Genre / Style', 'ধরন / স্টাইল')}
             </label>
             <input
               type="text"
               value={genre}
               onChange={(e) => setGenre(e.target.value)}
-              placeholder="e.g., Dark Action / Sci-Fi Manga, Isekai, Drama"
-              className="w-full rounded-xl border border-neutral-300 bg-neutral-50 px-3.5 py-2.5 text-sm text-neutral-900 outline-none focus:border-[#FF2D46] dark:border-[#26262D] dark:bg-[#0A0A0B] dark:text-white"
+              placeholder={tr(
+                'e.g., Dark Action / Sci-Fi Manga, Isekai, Drama',
+                'যেমন: অ্যাকশন / সায়েন্স ফিকশন, রোমান্স, ড্রামা'
+              )}
+              className="font-story w-full rounded-xl border border-neutral-300 bg-neutral-50 px-3.5 py-2.5 text-sm text-neutral-900 outline-none focus:border-[#FF2D46] dark:border-[#26262D] dark:bg-[#0A0A0B] dark:text-white"
             />
           </div>
 
           <div>
-            <label className="mb-1.5 block text-xs font-semibold text-neutral-700 dark:text-neutral-300">
-              Synopsis
+            <label className="font-story mb-1.5 block text-xs font-semibold text-neutral-700 dark:text-neutral-300">
+              {tr('Synopsis', 'সারসংক্ষেপ')}
             </label>
             <textarea
               rows={3}
               value={synopsis}
               onChange={(e) => setSynopsis(e.target.value)}
-              placeholder="Write your main story premise in Bengali or any language..."
+              placeholder={tr(
+                'Write your main story premise in Bengali or any language...',
+                'বাংলা বা যেকোনো ভাষায় আপনার গল্পের মূল ধারণা লিখুন...'
+              )}
               className="font-story w-full rounded-xl border border-neutral-300 bg-neutral-50 px-3.5 py-2.5 text-sm text-neutral-900 outline-none focus:border-[#FF2D46] dark:border-[#26262D] dark:bg-[#0A0A0B] dark:text-white"
             />
           </div>
 
           <div>
-            <label className="mb-1.5 block text-xs font-semibold text-neutral-700 dark:text-neutral-300">
-              World Setting &amp; Lore Notes (shared with AI Writer)
+            <label className="font-story mb-1.5 block text-xs font-semibold text-neutral-700 dark:text-neutral-300">
+              {tr(
+                'World Setting & Lore Notes (shared with AI Writer)',
+                'জগৎ ও পটভূমির নোট (এআই লেখায় ব্যবহৃত হবে)'
+              )}
             </label>
             <textarea
               rows={2}
               value={worldSetting}
               onChange={(e) => setWorldSetting(e.target.value)}
-              placeholder="Key locations, timeline, rules of power system, factions..."
+              placeholder={tr(
+                'Key locations, timeline, rules of power system, factions...',
+                'প্রধান স্থান, সময়কাল, শক্তির নিয়ম বা চরিত্রের দল...'
+              )}
               className="font-story w-full rounded-xl border border-neutral-300 bg-neutral-50 px-3.5 py-2.5 text-sm text-neutral-900 outline-none focus:border-[#FF2D46] dark:border-[#26262D] dark:bg-[#0A0A0B] dark:text-white"
             />
           </div>
 
           <div>
-            <label className="mb-1.5 block text-xs font-semibold text-neutral-700 dark:text-neutral-300">
-              Cover Illustration (optional)
+            <label className="font-story mb-1.5 block text-xs font-semibold text-neutral-700 dark:text-neutral-300">
+              {tr('Cover Illustration (optional)', 'কভার ছবি (ঐচ্ছিক)')}
             </label>
             <div className="flex flex-wrap items-center gap-4">
               <div className="h-24 w-40 overflow-hidden rounded-xl border border-neutral-200 dark:border-[#26262D]">
                 <StudioImage
                   src={coverImage}
                   alt={title || 'Story cover'}
-                  fallbackTitle="No cover yet"
+                  fallbackTitle={tr('No cover yet', 'কোনো কভার নেই')}
                   className="h-full w-full object-cover"
                 />
               </div>
@@ -183,18 +204,18 @@ export const CreateStoryModal: React.FC<CreateStoryModalProps> = ({
                 <button
                   type="button"
                   onClick={() => fileRef.current?.click()}
-                  className="inline-flex min-h-[40px] items-center gap-2 rounded-lg border border-neutral-300 px-3.5 py-2 text-xs font-semibold text-neutral-800 hover:bg-neutral-100 dark:border-[#26262D] dark:text-neutral-200 dark:hover:bg-[#1A1A1F] cursor-pointer"
+                  className="font-story inline-flex min-h-[40px] items-center gap-2 rounded-lg border border-neutral-300 px-3.5 py-2 text-xs font-semibold text-neutral-800 hover:bg-neutral-100 dark:border-[#26262D] dark:text-neutral-200 dark:hover:bg-[#1A1A1F] cursor-pointer"
                 >
                   <Upload className="h-3.5 w-3.5" />
-                  Upload Cover
+                  {tr('Upload Cover', 'কভার আপলোড করুন')}
                 </button>
                 {coverImage && (
                   <button
                     type="button"
                     onClick={() => setCoverImage('')}
-                    className="text-left text-xs text-neutral-500 hover:text-[#FF2D46] cursor-pointer"
+                    className="font-story text-left text-xs text-neutral-500 hover:text-[#FF2D46] cursor-pointer"
                   >
-                    Remove cover
+                    {tr('Remove cover', 'কভার সরান')}
                   </button>
                 )}
               </div>
@@ -205,15 +226,17 @@ export const CreateStoryModal: React.FC<CreateStoryModalProps> = ({
             <button
               type="button"
               onClick={onClose}
-              className="min-h-[44px] rounded-xl border border-neutral-300 px-5 py-2 text-sm font-medium text-neutral-700 hover:bg-neutral-100 dark:border-[#26262D] dark:text-neutral-300 dark:hover:bg-[#1A1A1F] cursor-pointer"
+              className="font-story min-h-[44px] rounded-xl border border-neutral-300 px-5 py-2 text-sm font-medium text-neutral-700 hover:bg-neutral-100 dark:border-[#26262D] dark:text-neutral-300 dark:hover:bg-[#1A1A1F] cursor-pointer"
             >
-              Cancel
+              {tr('Cancel', 'বাতিল')}
             </button>
             <button
               type="submit"
-              className="min-h-[44px] rounded-xl bg-[#FF2D46] px-6 py-2 text-sm font-semibold text-white hover:bg-[#E0243C] cursor-pointer"
+              className="font-story min-h-[44px] rounded-xl bg-[#FF2D46] px-6 py-2 text-sm font-semibold text-white hover:bg-[#E0243C] cursor-pointer"
             >
-              {initialProject ? 'Save Changes' : 'Create Story'}
+              {initialProject
+                ? tr('Save Changes', 'পরিবর্তন সংরক্ষণ')
+                : tr('Create Story', 'গল্প তৈরি করুন')}
             </button>
           </div>
         </form>

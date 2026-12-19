@@ -109,3 +109,62 @@ export const LanguageSwitcher: React.FC<LanguageSwitcherProps> = ({
     </div>
   );
 };
+
+interface QuickBnEnToggleProps {
+  value: string;
+  onChange: (langName: 'Bengali' | 'English') => void;
+  size?: 'sm' | 'md';
+  tone?: 'default' | 'darkOverlay';
+}
+
+export const QuickBnEnToggle: React.FC<QuickBnEnToggleProps> = ({
+  value,
+  onChange,
+  size = 'sm',
+  tone = 'default',
+}) => {
+  const isBn = value === 'Bengali';
+  const isEn = value === 'English';
+
+  const containerCls =
+    tone === 'darkOverlay'
+      ? 'border-white/20 bg-black/50 backdrop-blur-sm'
+      : 'border-neutral-300/80 bg-neutral-100 dark:border-[#2A2C37] dark:bg-[#151720]';
+
+  const inactiveCls =
+    tone === 'darkOverlay'
+      ? 'text-neutral-200 hover:text-white'
+      : 'text-neutral-600 hover:text-neutral-900 dark:text-neutral-300 dark:hover:text-white';
+
+  const btnSize = size === 'sm' ? 'min-h-[30px] px-2.5 text-[11px]' : 'min-h-[36px] px-3 text-xs';
+
+  return (
+    <div
+      role="group"
+      aria-label="বাংলা / English language switch"
+      className={`inline-flex items-center rounded-xl border p-0.5 shrink-0 ${containerCls}`}
+    >
+      <button
+        type="button"
+        onClick={() => onChange('Bengali')}
+        aria-pressed={isBn}
+        className={`font-story rounded-[9px] font-semibold transition-colors whitespace-nowrap shrink-0 cursor-pointer ${btnSize} ${
+          isBn ? 'bg-[#FF2D46] text-white' : inactiveCls
+        }`}
+      >
+        বাংলা
+      </button>
+      <button
+        type="button"
+        onClick={() => onChange('English')}
+        aria-pressed={isEn}
+        className={`rounded-[9px] font-semibold transition-colors whitespace-nowrap shrink-0 cursor-pointer ${btnSize} ${
+          isEn ? 'bg-[#FF2D46] text-white' : inactiveCls
+        }`}
+      >
+        EN
+      </button>
+    </div>
+  );
+};
+

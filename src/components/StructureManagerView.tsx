@@ -36,6 +36,7 @@ interface StructureManagerViewProps {
   onOpenPage: (pageId: string) => void;
   onPlayEpisode: (episodeId: string) => void;
   onPlayPage: (page: StoryPage) => void;
+  uiLanguage: string;
   onNotify: (msg: string, tone?: 'info' | 'error' | 'success') => void;
 }
 
@@ -59,8 +60,11 @@ export const StructureManagerView: React.FC<StructureManagerViewProps> = ({
   onOpenPage,
   onPlayEpisode,
   onPlayPage,
+  uiLanguage,
   onNotify,
 }) => {
+  const isBn = uiLanguage === 'Bengali';
+  const tr = (en: string, bn: string) => (isBn ? bn : en);
   const [expandedSeasons, setExpandedSeasons] = useState<Record<string, boolean>>({});
   const [expandedEpisodes, setExpandedEpisodes] = useState<Record<string, boolean>>({});
   const [newSeasonTitle, setNewSeasonTitle] = useState('');
@@ -69,8 +73,11 @@ export const StructureManagerView: React.FC<StructureManagerViewProps> = ({
 
   if (!project) {
     return (
-      <div className="mx-auto max-w-4xl py-16 text-center text-sm text-neutral-500">
-        Select or create a story project first to organize seasons, episodes, and pages.
+      <div className="font-story mx-auto max-w-4xl py-16 text-center text-sm text-neutral-500">
+        {tr(
+          'Select or create a story project first to organize seasons, episodes, and pages.',
+          'সিজন, পর্ব ও পৃষ্ঠা সাজাতে প্রথমে একটি গল্প তৈরি বা নির্বাচন করুন।'
+        )}
       </div>
     );
   }
@@ -123,18 +130,21 @@ export const StructureManagerView: React.FC<StructureManagerViewProps> = ({
       <div className="flex flex-wrap items-end justify-between gap-4">
         <div>
           <p className="text-xs font-medium text-[#FF2D46]">{project.title}</p>
-          <h1 className="font-display text-3xl sm:text-4xl font-bold text-neutral-900 dark:text-white">
-            Seasons, Episodes &amp; Pages
+          <h1 className="font-display font-story text-3xl sm:text-4xl font-bold text-neutral-900 dark:text-white">
+            {tr('Seasons, Episodes & Pages', 'সিজন, পর্ব ও পৃষ্ঠা')}
           </h1>
-          <p className="mt-1 text-sm text-neutral-500 dark:text-neutral-400">
-            Create unlimited hierarchy levels, reorder chapters, and return to any page safely.
+          <p className="font-story mt-1 text-sm text-neutral-500 dark:text-neutral-400">
+            {tr(
+              'Create unlimited hierarchy levels, reorder chapters, and return to any page safely.',
+              'যত খুশি সিজন, পর্ব ও পৃষ্ঠা সাজান এবং যেকোনো পৃষ্ঠায় ফিরে যান।'
+            )}
           </p>
         </div>
 
         <form
           onSubmit={(e) => {
             e.preventDefault();
-            const title = newSeasonTitle.trim() || `Season ${projSeasons.length + 1}`;
+            const title = newSeasonTitle.trim() || `${tr('Season', 'সিজন')} ${projSeasons.length + 1}`;
             onAddSeason(title);
             setNewSeasonTitle('');
           }}
@@ -144,22 +154,25 @@ export const StructureManagerView: React.FC<StructureManagerViewProps> = ({
             type="text"
             value={newSeasonTitle}
             onChange={(e) => setNewSeasonTitle(e.target.value)}
-            placeholder={`Season ${projSeasons.length + 1} title...`}
-            className="min-h-[42px] w-48 sm:w-56 rounded-xl border border-neutral-300 bg-white px-3.5 text-sm text-neutral-900 outline-none focus:border-[#FF2D46] dark:border-[#26262D] dark:bg-[#121215] dark:text-white"
+            placeholder={`${tr('Season', 'সিজন')} ${projSeasons.length + 1}...`}
+            className="font-story min-h-[42px] w-48 sm:w-56 rounded-xl border border-neutral-300 bg-white px-3.5 text-sm text-neutral-900 outline-none focus:border-[#FF2D46] dark:border-[#26262D] dark:bg-[#121215] dark:text-white"
           />
           <button
             type="submit"
-            className="inline-flex min-h-[42px] items-center gap-1.5 rounded-xl bg-[#FF2D46] px-4 py-2 text-sm font-semibold text-white hover:bg-[#E0243C] whitespace-nowrap cursor-pointer"
+            className="font-story inline-flex min-h-[42px] items-center gap-1.5 rounded-xl bg-[#FF2D46] px-4 py-2 text-sm font-semibold text-white hover:bg-[#E0243C] whitespace-nowrap cursor-pointer"
           >
             <Plus className="h-4 w-4" />
-            Add Season
+            {tr('Add Season', 'সিজন যোগ করুন')}
           </button>
         </form>
       </div>
 
       {projSeasons.length === 0 ? (
-        <div className="rounded-2xl border border-neutral-200 bg-white p-10 text-center text-sm text-neutral-500 dark:border-[#26262D] dark:bg-[#121215]">
-          No seasons yet. Add Season 1 above to start building your episode tree.
+        <div className="font-story rounded-2xl border border-neutral-200 bg-white p-10 text-center text-sm text-neutral-500 dark:border-[#26262D] dark:bg-[#121215]">
+          {tr(
+            'No seasons yet. Add Season 1 above to start building your episode tree.',
+            'এখনো কোনো সিজন নেই। উপরে থেকে প্রথম সিজন যোগ করুন।'
+          )}
         </div>
       ) : (
         <div className="space-y-4">
@@ -214,8 +227,8 @@ export const StructureManagerView: React.FC<StructureManagerViewProps> = ({
                         <h2 className="truncate font-display text-xl font-bold text-neutral-900 dark:text-white">
                           {season.title}
                         </h2>
-                        <div className="text-[11px] tabular-nums text-neutral-500 dark:text-neutral-400">
-                          {sEps.length} episodes · {sPagesCount} pages
+                        <div className="font-story text-[11px] tabular-nums text-neutral-500 dark:text-neutral-400">
+                          {sEps.length} {tr('episodes', 'পর্ব')} · {sPagesCount} {tr('pages', 'পৃষ্ঠা')}
                         </div>
                       </div>
                     )}
@@ -223,11 +236,11 @@ export const StructureManagerView: React.FC<StructureManagerViewProps> = ({
 
                   <div className="flex flex-wrap items-center gap-1">
                     <button
-                      onClick={() => onAddEpisode(season.id, `Episode ${sEps.length + 1}`)}
-                      className="inline-flex min-h-[34px] items-center gap-1 rounded-lg border border-neutral-300 bg-white px-2.5 py-1 text-xs font-medium text-neutral-800 hover:border-[#FF2D46] dark:border-[#26262D] dark:bg-[#0A0A0B] dark:text-neutral-200 cursor-pointer"
+                      onClick={() => onAddEpisode(season.id, `${tr('Episode', 'পর্ব')} ${sEps.length + 1}`)}
+                      className="font-story inline-flex min-h-[34px] items-center gap-1 rounded-lg border border-neutral-300 bg-white px-2.5 py-1 text-xs font-medium text-neutral-800 hover:border-[#FF2D46] dark:border-[#26262D] dark:bg-[#0A0A0B] dark:text-neutral-200 cursor-pointer"
                     >
                       <Plus className="h-3.5 w-3.5" />
-                      Episode
+                      {tr('Episode', 'পর্ব')}
                     </button>
                     <button
                       onClick={() => onReorderSeason(season.id, 'up')}
@@ -322,29 +335,29 @@ export const StructureManagerView: React.FC<StructureManagerViewProps> = ({
                                     <div className="truncate text-sm font-semibold text-neutral-900 dark:text-white">
                                       {ep.title}
                                     </div>
-                                    <div className="text-[11px] tabular-nums text-neutral-500 dark:text-neutral-400">
-                                      {epPages.length} pages · {epWords.toLocaleString()} words
+                                      <div className="font-story text-[11px] tabular-nums text-neutral-500 dark:text-neutral-400">
+                                        {epPages.length} {tr('pages', 'পৃষ্ঠা')} · {epWords.toLocaleString()} {tr('words', 'শব্দ')}
+                                      </div>
                                     </div>
-                                  </div>
-                                )}
-                              </div>
+                                  )}
+                                </div>
 
-                              <div className="flex flex-wrap items-center gap-1">
-                                <button
-                                  onClick={() => onPlayEpisode(ep.id)}
-                                  title="Play entire episode"
-                                  className="inline-flex min-h-[32px] items-center gap-1 rounded-lg bg-[#FF2D46]/12 px-2.5 py-1 text-xs font-semibold text-[#FF2D46] hover:bg-[#FF2D46] hover:text-white transition-colors cursor-pointer"
-                                >
-                                  <Volume2 className="h-3.5 w-3.5" />
-                                  Listen
-                                </button>
-                                <button
-                                  onClick={() => onAddPage(season.id, ep.id, '')}
-                                  className="inline-flex min-h-[32px] items-center gap-1 rounded-lg bg-[#FF2D46]/10 px-2.5 py-1 text-xs font-semibold text-[#FF2D46] hover:bg-[#FF2D46]/20 cursor-pointer"
-                                >
-                                  <Plus className="h-3 w-3" />
-                                  Page
-                                </button>
+                                <div className="flex flex-wrap items-center gap-1">
+                                  <button
+                                    onClick={() => onPlayEpisode(ep.id)}
+                                    title={tr('Play entire episode', 'পুরো পর্ব শুনুন')}
+                                    className="font-story inline-flex min-h-[32px] items-center gap-1 rounded-lg bg-[#FF2D46]/12 px-2.5 py-1 text-xs font-semibold text-[#FF2D46] hover:bg-[#FF2D46] hover:text-white transition-colors cursor-pointer"
+                                  >
+                                    <Volume2 className="h-3.5 w-3.5" />
+                                    {tr('Listen', 'শুনুন')}
+                                  </button>
+                                  <button
+                                    onClick={() => onAddPage(season.id, ep.id, '')}
+                                    className="font-story inline-flex min-h-[32px] items-center gap-1 rounded-lg bg-[#FF2D46]/10 px-2.5 py-1 text-xs font-semibold text-[#FF2D46] hover:bg-[#FF2D46]/20 cursor-pointer"
+                                  >
+                                    <Plus className="h-3 w-3" />
+                                    {tr('Page', 'পৃষ্ঠা')}
+                                  </button>
                                 <button
                                   onClick={() => handleCopyEpisode(ep)}
                                   title="Copy episode"

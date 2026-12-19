@@ -82,6 +82,7 @@ export const uid = (prefix = 'id') =>
 // Exact generated studio splash asset path
 export const STUDIO_IMAGES = {
   splashArt: '/src/assets/images/studio_splash_art_1797687198989.jpg',
+  logo: '/logo.png',
 };
 
 export interface FullWorkspaceData {

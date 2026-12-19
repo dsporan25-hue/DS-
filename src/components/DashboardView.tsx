@@ -23,6 +23,7 @@ import {
 } from '../types';
 import { UiStrings } from '../lib/i18n';
 import { StudioImage } from './StudioImage';
+import { STUDIO_IMAGES } from '../lib/db';
 
 interface DashboardViewProps {
   projects: Project[];
@@ -33,6 +34,7 @@ interface DashboardViewProps {
   pages: StoryPage[];
   translations: PageTranslation[];
   t: UiStrings;
+  uiLanguage?: string;
   onNavigate: (view: ActiveView) => void;
   onOpenCreateStory: () => void;
   onSelectProjectAndOpen: (projectId: string, pageId?: string) => void;
@@ -48,11 +50,13 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
   pages,
   translations,
   t,
+  uiLanguage,
   onNavigate,
   onOpenCreateStory,
   onSelectProjectAndOpen,
   onListenPage,
 }) => {
+  const isBn = uiLanguage === 'Bengali';
   const totalWords = pages.reduce((sum, p) => sum + countWords(p.content), 0);
   const projectPages = activeProject ? pages.filter((p) => p.projectId === activeProject.id) : [];
   const latestPage = [...projectPages].sort((a, b) => b.updatedAt - a.updatedAt)[0];
@@ -87,7 +91,10 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
                 {activeProject.title}
               </h1>
               <p className="font-story mt-3 max-w-xl text-sm sm:text-base leading-relaxed text-neutral-300">
-                {activeProject.synopsis || 'Open the editor to start writing your next manga episode.'}
+                {activeProject.synopsis ||
+                  (isBn
+                    ? 'আপনার পরবর্তী মাঙ্গা পর্ব লেখা শুরু করতে এডিটর খুলুন।'
+                    : 'Open the editor to start writing your next manga episode.')}
               </p>
 
               <div className="mt-6 flex flex-wrap items-center gap-3">
@@ -125,17 +132,29 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
           </div>
         </section>
       ) : (
-        <section className="rounded-3xl border border-neutral-200 bg-white p-10 dark:border-[#252734] dark:bg-[#13141B]">
-          <h1 className="font-display text-4xl font-bold text-neutral-900 dark:text-white">
-            {t.newStory}
-          </h1>
-          <button
-            onClick={onOpenCreateStory}
-            className="mt-5 inline-flex min-h-[44px] items-center gap-2 rounded-xl bg-[#FF2D46] px-5 py-2.5 text-sm font-semibold text-white hover:bg-[#E0243C] cursor-pointer"
-          >
-            <Plus className="h-4 w-4" />
-            {t.newStory}
-          </button>
+        <section className="flex flex-col sm:flex-row sm:items-center gap-6 rounded-3xl border border-neutral-200 bg-white p-8 sm:p-10 dark:border-[#252734] dark:bg-[#13141B]">
+          <img
+            src={STUDIO_IMAGES.logo}
+            alt="PORAN STORY AI"
+            className="h-20 w-20 sm:h-24 sm:w-24 rounded-2xl border border-neutral-200 dark:border-[#252734] object-cover shrink-0 shadow-lg shadow-[#FF2D46]/10"
+          />
+          <div>
+            <h1 className="font-display text-3xl sm:text-4xl font-bold text-neutral-900 dark:text-white">
+              {isBn ? 'আপনার প্রথম গল্প শুরু করুন' : 'Start Your First Story'}
+            </h1>
+            <p className="font-story mt-2 max-w-xl text-sm text-neutral-500 dark:text-neutral-400">
+              {isBn
+                ? 'বাংলা অথবা ইংরেজিতে মাঙ্গা, অ্যানিমে ও উপন্যাস লিখুন, অনুবাদ করুন এবং কণ্ঠে শুনুন।'
+                : 'Write, translate, and listen to manga, anime, and novel stories in Bengali or English.'}
+            </p>
+            <button
+              onClick={onOpenCreateStory}
+              className="mt-5 inline-flex min-h-[44px] items-center gap-2 rounded-xl bg-[#FF2D46] px-5 py-2.5 text-sm font-semibold text-white hover:bg-[#E0243C] cursor-pointer"
+            >
+              <Plus className="h-4 w-4" />
+              {t.newStory}
+            </button>
+          </div>
         </section>
       )}
 
@@ -239,11 +258,11 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
                       className="min-w-0 flex-1 text-left cursor-pointer"
                     >
                       <div className="font-story truncate text-sm font-semibold text-neutral-900 group-hover:text-[#FF2D46] dark:text-white">
-                        Page {String(p.pageNumber).padStart(2, '0')}
+                        {isBn ? 'পৃষ্ঠা' : 'Page'} {String(p.pageNumber).padStart(2, '0')}
                         {p.title ? ` — ${p.title}` : ''}
                       </div>
                       <div className="mt-0.5 truncate text-xs text-neutral-500 dark:text-neutral-400">
-                        {proj?.title || 'Project'} · {ep?.title || 'Episode'} · {formatRelativeDate(p.updatedAt)}
+                        {proj?.title || (isBn ? 'প্রজেক্ট' : 'Project')} · {ep?.title || (isBn ? 'পর্ব' : 'Episode')} · {formatRelativeDate(p.updatedAt)}
                         {transCount > 0 ? ` · ${transCount + 1} ${t.languageLabel}` : ''}
                       </div>
                     </button>

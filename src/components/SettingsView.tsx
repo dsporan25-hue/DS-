@@ -25,6 +25,8 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
   const { isInstallable, isInstalled, isIOS, install } = usePWAInstall();
   const [showIOSGuide, setShowIOSGuide] = useState(false);
   const restoreInputRef = useRef<HTMLInputElement>(null);
+  const isBn = (settings.uiLanguage || 'English') === 'Bengali';
+  const tr = (en: string, bn: string) => (isBn ? bn : en);
 
   const approxBytes = new Blob([JSON.stringify(allData)]).size;
 
@@ -56,57 +58,63 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
   return (
     <div className="mx-auto max-w-4xl space-y-6 pb-10">
       <div>
-        <h1 className="font-display text-3xl sm:text-4xl font-bold text-neutral-900 dark:text-white">
-          Studio Settings
+        <h1 className="font-display font-story text-3xl sm:text-4xl font-bold text-neutral-900 dark:text-white">
+          {tr('Studio Settings', 'স্টুডিও সেটিংস')}
         </h1>
-        <p className="mt-1 text-sm text-neutral-500 dark:text-neutral-400">
-          PORAN STORY AI · Developed by Md Saiful Islam Poran · Poran Studio
+        <p className="font-story mt-1 text-sm text-neutral-500 dark:text-neutral-400">
+          PORAN STORY AI · {tr('Developed by Md Saiful Islam Poran · Poran Studio', 'ডেভেলপার: Md Saiful Islam Poran · পরাণ স্টুডিও')}
         </p>
       </div>
 
       {/* Appearance & Editor */}
       <section className="rounded-2xl border border-neutral-200 bg-white p-5 space-y-5 dark:border-[#26262D] dark:bg-[#121215]">
-        <h2 className="text-base font-semibold text-neutral-900 dark:text-white">
-          Appearance &amp; Editor
+        <h2 className="font-story text-base font-semibold text-neutral-900 dark:text-white">
+          {tr('Appearance & Editor', 'চেহারা ও এডিটর')}
         </h2>
 
         <div className="flex flex-wrap items-center justify-between gap-4">
           <div>
-            <div className="text-sm font-medium text-neutral-900 dark:text-white">Theme</div>
-            <div className="text-xs text-neutral-500">Default dark obsidian manga studio or light canvas.</div>
+            <div className="font-story text-sm font-medium text-neutral-900 dark:text-white">
+              {tr('Theme', 'থিম')}
+            </div>
+            <div className="font-story text-xs text-neutral-500">
+              {tr('Default dark obsidian manga studio or light canvas.', 'ডার্ক স্টুডিও অথবা লাইট থিম বেছে নিন।')}
+            </div>
           </div>
           <div className="flex items-center gap-1 rounded-xl bg-neutral-100 p-1 dark:bg-[#0A0A0B]">
             <button
               onClick={() => onUpdateSettings({ ...settings, theme: 'dark' })}
-              className={`inline-flex min-h-[36px] items-center gap-1.5 rounded-lg px-3.5 text-xs font-semibold cursor-pointer ${
+              className={`font-story inline-flex min-h-[36px] items-center gap-1.5 rounded-lg px-3.5 text-xs font-semibold cursor-pointer ${
                 settings.theme === 'dark'
                   ? 'bg-[#1A1A1F] text-white shadow-sm'
                   : 'text-neutral-500'
               }`}
             >
               <Moon className="h-3.5 w-3.5" />
-              Dark
+              {tr('Dark', 'ডার্ক')}
             </button>
             <button
               onClick={() => onUpdateSettings({ ...settings, theme: 'light' })}
-              className={`inline-flex min-h-[36px] items-center gap-1.5 rounded-lg px-3.5 text-xs font-semibold cursor-pointer ${
+              className={`font-story inline-flex min-h-[36px] items-center gap-1.5 rounded-lg px-3.5 text-xs font-semibold cursor-pointer ${
                 settings.theme === 'light'
                   ? 'bg-white text-neutral-900 shadow-sm'
                   : 'text-neutral-500'
               }`}
             >
               <Sun className="h-3.5 w-3.5" />
-              Light
+              {tr('Light', 'লাইট')}
             </button>
           </div>
         </div>
 
         <div className="flex flex-wrap items-center justify-between gap-4 border-t border-neutral-200 pt-4 dark:border-[#26262D]">
           <div>
-            <div className="text-sm font-medium text-neutral-900 dark:text-white">
-              Editor Font Size ({settings.editorFontSize}px)
+            <div className="font-story text-sm font-medium text-neutral-900 dark:text-white">
+              {tr('Editor Font Size', 'লেখার ফন্ট সাইজ')} ({settings.editorFontSize}px)
             </div>
-            <div className="text-xs text-neutral-500">Applies comfortably to Bengali, Japanese, and Latin scripts.</div>
+            <div className="font-story text-xs text-neutral-500">
+              {tr('Applies comfortably to Bengali, Japanese, and Latin scripts.', 'বাংলা, ইংরেজি ও অন্যান্য ভাষার জন্য আরামদায়ক সাইজ।')}
+            </div>
           </div>
           <input
             type="range"
@@ -122,8 +130,12 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
 
         <div className="flex items-center justify-between gap-4 border-t border-neutral-200 pt-4 dark:border-[#26262D]">
           <div>
-            <div className="text-sm font-medium text-neutral-900 dark:text-white">Auto-Save</div>
-            <div className="text-xs text-neutral-500">Automatically persist edits locally after 1.2s pause.</div>
+            <div className="font-story text-sm font-medium text-neutral-900 dark:text-white">
+              {tr('Auto-Save', 'অটো-সেভ')}
+            </div>
+            <div className="font-story text-xs text-neutral-500">
+              {tr('Automatically persist edits locally after 1.2s pause.', '১.২ সেকেন্ড বিরতিতেই লেখা স্বয়ংক্রিয়ভাবে সেভ হয়।')}
+            </div>
           </div>
           <input
             type="checkbox"
@@ -135,8 +147,12 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
 
         <div className="flex items-center justify-between gap-4 border-t border-neutral-200 pt-4 dark:border-[#26262D]">
           <div>
-            <div className="text-sm font-medium text-neutral-900 dark:text-white">Offline-Only Mode</div>
-            <div className="text-xs text-neutral-500">Prevent online AI calls and stay strictly local.</div>
+            <div className="font-story text-sm font-medium text-neutral-900 dark:text-white">
+              {tr('Offline-Only Mode', 'শুধুমাত্র অফলাইন মোড')}
+            </div>
+            <div className="font-story text-xs text-neutral-500">
+              {tr('Prevent online AI calls and stay strictly local.', 'অনলাইন এআই বন্ধ রেখে শুধুই লোকাল স্টোরেজে কাজ করুন।')}
+            </div>
           </div>
           <input
             type="checkbox"
@@ -149,13 +165,13 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
 
       {/* Languages & Voice Defaults */}
       <section className="rounded-2xl border border-neutral-200 bg-white p-5 space-y-4 dark:border-[#26262D] dark:bg-[#121215]">
-        <h2 className="text-base font-semibold text-neutral-900 dark:text-white">
-          Language, AI &amp; Voice Defaults
+        <h2 className="font-story text-base font-semibold text-neutral-900 dark:text-white">
+          {tr('Language, AI & Voice Defaults', 'ভাষা, এআই ও ভয়েস সেটিংস')}
         </h2>
         <div className="grid gap-4 sm:grid-cols-2">
           <div>
-            <label className="mb-1.5 block text-xs font-semibold text-neutral-700 dark:text-neutral-300">
-              App Interface Language
+            <label className="font-story mb-1.5 block text-xs font-semibold text-neutral-700 dark:text-neutral-300">
+              {tr('App Interface Language', 'অ্যাপের ভাষা (বাংলা / ইংরেজি)')}
             </label>
             <select
               value={settings.uiLanguage || 'English'}
@@ -246,21 +262,24 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
 
       {/* Storage, Backup & Install App */}
       <section className="rounded-2xl border border-neutral-200 bg-white p-5 space-y-4 dark:border-[#26262D] dark:bg-[#121215]">
-        <h2 className="text-base font-semibold text-neutral-900 dark:text-white">
-          Storage, Backup &amp; Install
+        <h2 className="font-story text-base font-semibold text-neutral-900 dark:text-white">
+          {tr('Storage, Backup & Install', 'স্টোরেজ, ব্যাকআপ ও ইনস্টল')}
         </h2>
 
-        <div className="text-xs text-neutral-600 dark:text-neutral-400 tabular-nums">
-          Local IndexedDB usage: <span className="font-mono font-semibold text-neutral-900 dark:text-white">{formatBytes(approxBytes)}</span> across {allData.projects.length} projects, {allData.pages.length} pages, {allData.translations.length} translations, and {allData.audio.length} audio clips.
+        <div className="font-story text-xs text-neutral-600 dark:text-neutral-400 tabular-nums">
+          {tr('Local IndexedDB usage:', 'লোকাল স্টোরেজ ব্যবহার:')}{' '}
+          <span className="font-mono font-semibold text-neutral-900 dark:text-white">{formatBytes(approxBytes)}</span>{' '}
+          ({allData.projects.length} {tr('projects', 'প্রজেক্ট')}, {allData.pages.length} {tr('pages', 'পৃষ্ঠা')},{' '}
+          {allData.translations.length} {tr('translations', 'অনুবাদ')}, {allData.audio.length} {tr('audio clips', 'অডিও')})
         </div>
 
         <div className="flex flex-wrap gap-3">
           <button
             onClick={handleBackup}
-            className="inline-flex min-h-[42px] items-center gap-2 rounded-xl border border-neutral-300 px-4 py-2 text-xs font-semibold text-neutral-800 hover:border-[#FF2D46] dark:border-[#26262D] dark:text-neutral-200 cursor-pointer"
+            className="font-story inline-flex min-h-[42px] items-center gap-2 rounded-xl border border-neutral-300 px-4 py-2 text-xs font-semibold text-neutral-800 hover:border-[#FF2D46] dark:border-[#26262D] dark:text-neutral-200 cursor-pointer"
           >
             <Download className="h-3.5 w-3.5" />
-            Download Full Backup
+            {tr('Download Full Backup', 'ব্যাকআপ ডাউনলোড')}
           </button>
 
           <input
@@ -272,29 +291,29 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
           />
           <button
             onClick={() => restoreInputRef.current?.click()}
-            className="inline-flex min-h-[42px] items-center gap-2 rounded-xl border border-neutral-300 px-4 py-2 text-xs font-semibold text-neutral-800 hover:border-[#FF2D46] dark:border-[#26262D] dark:text-neutral-200 cursor-pointer"
+            className="font-story inline-flex min-h-[42px] items-center gap-2 rounded-xl border border-neutral-300 px-4 py-2 text-xs font-semibold text-neutral-800 hover:border-[#FF2D46] dark:border-[#26262D] dark:text-neutral-200 cursor-pointer"
           >
             <Upload className="h-3.5 w-3.5" />
-            Restore Backup JSON
+            {tr('Restore Backup JSON', 'ব্যাকআপ রিস্টোর করুন')}
           </button>
 
           {!isInstalled && isInstallable && (
             <button
               onClick={install}
-              className="inline-flex min-h-[42px] items-center gap-2 rounded-xl bg-[#FF2D46] px-4 py-2 text-xs font-semibold text-white hover:bg-[#E0243C] cursor-pointer"
+              className="font-story inline-flex min-h-[42px] items-center gap-2 rounded-xl bg-[#FF2D46] px-4 py-2 text-xs font-semibold text-white hover:bg-[#E0243C] cursor-pointer"
             >
               <Smartphone className="h-3.5 w-3.5" />
-              Install App to Device
+              {tr('Install App to Device', 'অ্যাপ ইনস্টল করুন')}
             </button>
           )}
 
           {!isInstalled && !isInstallable && isIOS && (
             <button
               onClick={() => setShowIOSGuide((v) => !v)}
-              className="inline-flex min-h-[42px] items-center gap-2 rounded-xl border border-[#FF2D46]/60 px-4 py-2 text-xs font-semibold text-[#FF2D46] cursor-pointer"
+              className="font-story inline-flex min-h-[42px] items-center gap-2 rounded-xl border border-[#FF2D46]/60 px-4 py-2 text-xs font-semibold text-[#FF2D46] cursor-pointer"
             >
               <Smartphone className="h-3.5 w-3.5" />
-              Install on iPhone / iPad
+              {tr('Install on iPhone / iPad', 'iPhone/iPad-এ ইনস্টল করুন')}
             </button>
           )}
         </div>

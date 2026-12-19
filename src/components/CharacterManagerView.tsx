@@ -8,6 +8,7 @@ interface CharacterManagerViewProps {
   project: Project | null;
   characters: Character[];
   isOffline: boolean;
+  uiLanguage: string;
   onSaveCharacter: (char: Omit<Character, 'id' | 'createdAt' | 'updatedAt'>, existingId?: string) => void;
   onDeleteCharacter: (id: string) => void;
   onNotify: (msg: string, tone?: 'info' | 'error' | 'success') => void;
@@ -31,10 +32,13 @@ export const CharacterManagerView: React.FC<CharacterManagerViewProps> = ({
   project,
   characters,
   isOffline,
+  uiLanguage,
   onSaveCharacter,
   onDeleteCharacter,
   onNotify,
 }) => {
+  const isBn = uiLanguage === 'Bengali';
+  const tr = (en: string, bn: string) => (isBn ? bn : en);
   const [query, setQuery] = useState('');
   const [editing, setEditing] = useState<Character | null>(null);
   const [showForm, setShowForm] = useState(false);
@@ -46,8 +50,11 @@ export const CharacterManagerView: React.FC<CharacterManagerViewProps> = ({
 
   if (!project) {
     return (
-      <div className="mx-auto max-w-4xl py-16 text-center text-sm text-neutral-500">
-        Select or create a story project first to manage its characters.
+      <div className="font-story mx-auto max-w-4xl py-16 text-center text-sm text-neutral-500">
+        {tr(
+          'Select or create a story project first to manage its characters.',
+          'চরিত্র যোগ করতে প্রথমে একটি গল্প নির্বাচন বা তৈরি করুন।'
+        )}
       </div>
     );
   }
@@ -177,19 +184,22 @@ export const CharacterManagerView: React.FC<CharacterManagerViewProps> = ({
       <div className="flex flex-wrap items-end justify-between gap-4">
         <div>
           <p className="text-xs font-medium text-[#FF2D46]">{project.title}</p>
-          <h1 className="font-display text-3xl sm:text-4xl font-bold text-neutral-900 dark:text-white">
-            Character Database
+          <h1 className="font-display font-story text-3xl sm:text-4xl font-bold text-neutral-900 dark:text-white">
+            {tr('Character Database', 'চরিত্র তালিকা')}
           </h1>
-          <p className="mt-1 text-sm text-neutral-500 dark:text-neutral-400">
-            Canonical names here are automatically locked during AI writing and every translation.
+          <p className="font-story mt-1 text-sm text-neutral-500 dark:text-neutral-400">
+            {tr(
+              'Canonical names here are automatically locked during AI writing and every translation.',
+              'এখানে সেভ করা চরিত্রের নাম এআই লেখা ও প্রতিটি অনুবাদে অপরিবর্তিত থাকে।'
+            )}
           </p>
         </div>
         <button
           onClick={openCreate}
-          className="inline-flex min-h-[44px] items-center gap-2 rounded-xl bg-[#FF2D46] px-5 py-2.5 text-sm font-semibold text-white hover:bg-[#E0243C] whitespace-nowrap cursor-pointer"
+          className="font-story inline-flex min-h-[44px] items-center gap-2 rounded-xl bg-[#FF2D46] px-5 py-2.5 text-sm font-semibold text-white hover:bg-[#E0243C] whitespace-nowrap cursor-pointer"
         >
           <Plus className="h-4 w-4" />
-          Add Character
+          {tr('Add Character', 'চরিত্র যোগ করুন')}
         </button>
       </div>
 
@@ -199,14 +209,22 @@ export const CharacterManagerView: React.FC<CharacterManagerViewProps> = ({
           type="text"
           value={query}
           onChange={(e) => setQuery(e.target.value)}
-          placeholder="Search characters by name, role, or ability..."
-          className="w-full rounded-xl border border-neutral-300 bg-white py-2.5 pl-10 pr-4 text-sm text-neutral-900 outline-none focus:border-[#FF2D46] dark:border-[#26262D] dark:bg-[#121215] dark:text-white"
+          placeholder={tr(
+            'Search characters by name, role, or ability...',
+            'নাম, ভূমিকা বা শক্তি দিয়ে চরিত্র খুঁজুন...'
+          )}
+          className="font-story w-full rounded-xl border border-neutral-300 bg-white py-2.5 pl-10 pr-4 text-sm text-neutral-900 outline-none focus:border-[#FF2D46] dark:border-[#26262D] dark:bg-[#121215] dark:text-white"
         />
       </div>
 
       {filtered.length === 0 ? (
-        <div className="rounded-2xl border border-neutral-200 bg-white p-10 text-center text-sm text-neutral-500 dark:border-[#26262D] dark:bg-[#121215] dark:text-neutral-400">
-          {query ? 'No characters match your search.' : 'No characters yet. Add your protagonist to keep names consistent across chapters.'}
+        <div className="font-story rounded-2xl border border-neutral-200 bg-white p-10 text-center text-sm text-neutral-500 dark:border-[#26262D] dark:bg-[#121215] dark:text-neutral-400">
+          {query
+            ? tr('No characters match your search.', 'আপনার খোঁজের সাথে কোনো চরিত্র মেলেনি।')
+            : tr(
+                'No characters yet. Add your protagonist to keep names consistent across chapters.',
+                'এখনো কোনো চরিত্র নেই। প্রথম চরিত্রটি যোগ করুন।'
+              )}
         </div>
       ) : (
         <div className="grid gap-5 md:grid-cols-2">
@@ -241,13 +259,13 @@ export const CharacterManagerView: React.FC<CharacterManagerViewProps> = ({
                   <div className="font-story mt-2.5 space-y-1.5 text-xs leading-relaxed text-neutral-700 dark:text-neutral-300">
                     {char.powers && (
                       <p>
-                        <span className="font-semibold text-neutral-900 dark:text-white">Powers:</span>{' '}
+                        <span className="font-semibold text-neutral-900 dark:text-white">{tr('Powers:', 'শক্তি:')}</span>{' '}
                         {char.powers}
                       </p>
                     )}
                     {char.personality && (
                       <p>
-                        <span className="font-semibold text-neutral-900 dark:text-white">Personality:</span>{' '}
+                        <span className="font-semibold text-neutral-900 dark:text-white">{tr('Personality:', 'স্বভাব:')}</span>{' '}
                         {char.personality}
                       </p>
                     )}
@@ -258,10 +276,10 @@ export const CharacterManagerView: React.FC<CharacterManagerViewProps> = ({
                 <div className="mt-4 flex items-center justify-end gap-2 border-t border-neutral-200 pt-3 dark:border-[#26262D]">
                   <button
                     onClick={() => openEdit(char)}
-                    className="inline-flex min-h-[36px] items-center gap-1.5 rounded-lg border border-neutral-300 px-3 py-1.5 text-xs font-medium text-neutral-800 hover:bg-neutral-100 dark:border-[#26262D] dark:text-neutral-200 dark:hover:bg-[#1A1A1F] cursor-pointer"
+                    className="font-story inline-flex min-h-[36px] items-center gap-1.5 rounded-lg border border-neutral-300 px-3 py-1.5 text-xs font-medium text-neutral-800 hover:bg-neutral-100 dark:border-[#26262D] dark:text-neutral-200 dark:hover:bg-[#1A1A1F] cursor-pointer"
                   >
                     <Edit3 className="h-3.5 w-3.5" />
-                    Edit
+                    {tr('Edit', 'সম্পাদনা')}
                   </button>
                   {confirmDeleteId === char.id ? (
                     <button
@@ -269,9 +287,9 @@ export const CharacterManagerView: React.FC<CharacterManagerViewProps> = ({
                         onDeleteCharacter(char.id);
                         setConfirmDeleteId(null);
                       }}
-                      className="rounded-lg bg-red-600 px-3 py-1.5 text-xs font-semibold text-white cursor-pointer"
+                      className="font-story rounded-lg bg-red-600 px-3 py-1.5 text-xs font-semibold text-white cursor-pointer"
                     >
-                      Delete
+                      {tr('Delete', 'মুছুন')}
                     </button>
                   ) : (
                     <button
@@ -293,8 +311,8 @@ export const CharacterManagerView: React.FC<CharacterManagerViewProps> = ({
         <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/75 p-4 backdrop-blur-sm">
           <div className="max-h-[92vh] w-full max-w-3xl overflow-y-auto rounded-2xl border border-neutral-200 bg-white p-6 dark:border-[#26262D] dark:bg-[#121215]">
             <div className="flex items-center justify-between border-b border-neutral-200 pb-4 dark:border-[#26262D]">
-              <h2 className="font-display text-2xl font-bold text-neutral-900 dark:text-white">
-                {editing ? `Edit ${editing.name}` : 'Create Character'}
+              <h2 className="font-display font-story text-2xl font-bold text-neutral-900 dark:text-white">
+                {editing ? `${tr('Edit', 'সম্পাদনা')} ${editing.name}` : tr('Create Character', 'নতুন চরিত্র')}
               </h2>
               <button
                 onClick={() => setShowForm(false)}
@@ -316,24 +334,24 @@ export const CharacterManagerView: React.FC<CharacterManagerViewProps> = ({
                 </div>
                 <div className="flex-1 grid gap-3 sm:grid-cols-2 w-full">
                   <div>
-                    <label className="mb-1 block text-xs font-semibold text-neutral-700 dark:text-neutral-300">
-                      Canonical Name (Locked)
+                    <label className="font-story mb-1 block text-xs font-semibold text-neutral-700 dark:text-neutral-300">
+                      {tr('Canonical Name (Locked)', 'মূল নাম (স্থির)')}
                     </label>
                     <input
                       value={form.name}
                       onChange={(e) => setForm({ ...form, name: e.target.value })}
-                      placeholder="Character name"
-                      className="w-full rounded-xl border border-neutral-300 bg-neutral-50 px-3 py-2 text-sm text-neutral-900 outline-none focus:border-[#FF2D46] dark:border-[#26262D] dark:bg-[#0A0A0B] dark:text-white"
+                      placeholder={tr('Character name', 'চরিত্রের নাম')}
+                      className="font-story w-full rounded-xl border border-neutral-300 bg-neutral-50 px-3 py-2 text-sm text-neutral-900 outline-none focus:border-[#FF2D46] dark:border-[#26262D] dark:bg-[#0A0A0B] dark:text-white"
                     />
                   </div>
                   <div>
-                    <label className="mb-1 block text-xs font-semibold text-neutral-700 dark:text-neutral-300">
-                      Alternative Names / Aliases
+                    <label className="font-story mb-1 block text-xs font-semibold text-neutral-700 dark:text-neutral-300">
+                      {tr('Alternative Names / Aliases', 'অন্য নাম / ডাকনাম')}
                     </label>
                     <input
                       value={form.altNames}
                       onChange={(e) => setForm({ ...form, altNames: e.target.value })}
-                      placeholder="Optional aliases or nicknames"
+                      placeholder={tr('Optional aliases or nicknames', 'ঐচ্ছিক ডাকনাম')}
                       className="font-story w-full rounded-xl border border-neutral-300 bg-neutral-50 px-3 py-2 text-sm text-neutral-900 outline-none focus:border-[#FF2D46] dark:border-[#26262D] dark:bg-[#0A0A0B] dark:text-white"
                     />
                   </div>
@@ -342,18 +360,18 @@ export const CharacterManagerView: React.FC<CharacterManagerViewProps> = ({
                     <button
                       type="button"
                       onClick={() => fileRef.current?.click()}
-                      className="inline-flex min-h-[38px] items-center gap-2 rounded-lg border border-neutral-300 px-3 py-1.5 text-xs font-medium text-neutral-700 hover:bg-neutral-100 dark:border-[#26262D] dark:text-neutral-300 dark:hover:bg-[#1A1A1F] cursor-pointer"
+                      className="font-story inline-flex min-h-[38px] items-center gap-2 rounded-lg border border-neutral-300 px-3 py-1.5 text-xs font-medium text-neutral-700 hover:bg-neutral-100 dark:border-[#26262D] dark:text-neutral-300 dark:hover:bg-[#1A1A1F] cursor-pointer"
                     >
                       <Upload className="h-3.5 w-3.5" />
-                      Upload Portrait
+                      {tr('Upload Portrait', 'ছবি আপলোড করুন')}
                     </button>
                     {form.image && (
                       <button
                         type="button"
                         onClick={() => setForm({ ...form, image: '' })}
-                        className="text-xs text-neutral-500 hover:text-[#FF2D46] cursor-pointer"
+                        className="font-story text-xs text-neutral-500 hover:text-[#FF2D46] cursor-pointer"
                       >
-                        Remove
+                        {tr('Remove', 'সরান')}
                       </button>
                     )}
                   </div>
@@ -362,16 +380,16 @@ export const CharacterManagerView: React.FC<CharacterManagerViewProps> = ({
 
               <div className="grid gap-3 sm:grid-cols-3">
                 <div>
-                  <label className="mb-1 block text-xs font-semibold text-neutral-700 dark:text-neutral-300">Role</label>
+                  <label className="font-story mb-1 block text-xs font-semibold text-neutral-700 dark:text-neutral-300">{tr('Role', 'ভূমিকা')}</label>
                   <input
                     value={form.role}
                     onChange={(e) => setForm({ ...form, role: e.target.value })}
-                    placeholder="Protagonist, Rival..."
-                    className="w-full rounded-xl border border-neutral-300 bg-neutral-50 px-3 py-2 text-sm text-neutral-900 outline-none focus:border-[#FF2D46] dark:border-[#26262D] dark:bg-[#0A0A0B] dark:text-white"
+                    placeholder={tr('Protagonist, Rival...', 'প্রধান চরিত্র, প্রতিদ্বন্দ্বী...')}
+                    className="font-story w-full rounded-xl border border-neutral-300 bg-neutral-50 px-3 py-2 text-sm text-neutral-900 outline-none focus:border-[#FF2D46] dark:border-[#26262D] dark:bg-[#0A0A0B] dark:text-white"
                   />
                 </div>
                 <div>
-                  <label className="mb-1 block text-xs font-semibold text-neutral-700 dark:text-neutral-300">Age</label>
+                  <label className="font-story mb-1 block text-xs font-semibold text-neutral-700 dark:text-neutral-300">{tr('Age', 'বয়স')}</label>
                   <input
                     value={form.age}
                     onChange={(e) => setForm({ ...form, age: e.target.value })}
@@ -380,19 +398,19 @@ export const CharacterManagerView: React.FC<CharacterManagerViewProps> = ({
                   />
                 </div>
                 <div>
-                  <label className="mb-1 block text-xs font-semibold text-neutral-700 dark:text-neutral-300">Gender</label>
+                  <label className="font-story mb-1 block text-xs font-semibold text-neutral-700 dark:text-neutral-300">{tr('Gender', 'লিঙ্গ')}</label>
                   <input
                     value={form.gender}
                     onChange={(e) => setForm({ ...form, gender: e.target.value })}
-                    placeholder="Male / Female / Other"
-                    className="w-full rounded-xl border border-neutral-300 bg-neutral-50 px-3 py-2 text-sm text-neutral-900 outline-none focus:border-[#FF2D46] dark:border-[#26262D] dark:bg-[#0A0A0B] dark:text-white"
+                    placeholder={tr('Male / Female / Other', 'পুরুষ / নারী / অন্যান্য')}
+                    className="font-story w-full rounded-xl border border-neutral-300 bg-neutral-50 px-3 py-2 text-sm text-neutral-900 outline-none focus:border-[#FF2D46] dark:border-[#26262D] dark:bg-[#0A0A0B] dark:text-white"
                   />
                 </div>
               </div>
 
               <div className="grid gap-3 sm:grid-cols-2">
                 <div>
-                  <label className="mb-1 block text-xs font-semibold text-neutral-700 dark:text-neutral-300">Appearance</label>
+                  <label className="font-story mb-1 block text-xs font-semibold text-neutral-700 dark:text-neutral-300">{tr('Appearance', 'চেহারা ও পোশাক')}</label>
                   <textarea
                     rows={2}
                     value={form.appearance}
@@ -401,7 +419,7 @@ export const CharacterManagerView: React.FC<CharacterManagerViewProps> = ({
                   />
                 </div>
                 <div>
-                  <label className="mb-1 block text-xs font-semibold text-neutral-700 dark:text-neutral-300">Personality</label>
+                  <label className="font-story mb-1 block text-xs font-semibold text-neutral-700 dark:text-neutral-300">{tr('Personality', 'ব্যক্তিত্ব')}</label>
                   <textarea
                     rows={2}
                     value={form.personality}
@@ -413,7 +431,7 @@ export const CharacterManagerView: React.FC<CharacterManagerViewProps> = ({
 
               <div className="grid gap-3 sm:grid-cols-2">
                 <div>
-                  <label className="mb-1 block text-xs font-semibold text-neutral-700 dark:text-neutral-300">Powers &amp; Abilities</label>
+                  <label className="font-story mb-1 block text-xs font-semibold text-neutral-700 dark:text-neutral-300">{tr('Powers & Abilities', 'শক্তি ও দক্ষতা')}</label>
                   <textarea
                     rows={2}
                     value={form.powers}
@@ -422,7 +440,7 @@ export const CharacterManagerView: React.FC<CharacterManagerViewProps> = ({
                   />
                 </div>
                 <div>
-                  <label className="mb-1 block text-xs font-semibold text-neutral-700 dark:text-neutral-300">Relationships</label>
+                  <label className="font-story mb-1 block text-xs font-semibold text-neutral-700 dark:text-neutral-300">{tr('Relationships', 'সম্পর্ক')}</label>
                   <textarea
                     rows={2}
                     value={form.relationships}
@@ -434,17 +452,17 @@ export const CharacterManagerView: React.FC<CharacterManagerViewProps> = ({
 
               <div>
                 <div className="mb-1 flex items-center justify-between">
-                  <label className="text-xs font-semibold text-neutral-700 dark:text-neutral-300">
-                    Background Story
+                  <label className="font-story text-xs font-semibold text-neutral-700 dark:text-neutral-300">
+                    {tr('Background Story', 'অতীত গল্প')}
                   </label>
                   <button
                     type="button"
                     onClick={handleAiDevelop}
                     disabled={aiLoading}
-                    className="inline-flex items-center gap-1.5 text-xs font-semibold text-[#FF2D46] hover:underline disabled:opacity-50 cursor-pointer"
+                    className="font-story inline-flex items-center gap-1.5 text-xs font-semibold text-[#FF2D46] hover:underline disabled:opacity-50 cursor-pointer"
                   >
                     {aiLoading ? <Loader2 className="h-3.5 w-3.5 animate-spin" /> : <Wand2 className="h-3.5 w-3.5" />}
-                    Develop with AI
+                    {tr('Develop with AI', 'এআই দিয়ে তৈরি')}
                   </button>
                 </div>
                 <textarea
@@ -490,15 +508,15 @@ export const CharacterManagerView: React.FC<CharacterManagerViewProps> = ({
                 <button
                   type="button"
                   onClick={() => setShowForm(false)}
-                  className="min-h-[42px] rounded-xl border border-neutral-300 px-5 py-2 text-sm text-neutral-700 dark:border-[#26262D] dark:text-neutral-300 cursor-pointer"
+                  className="font-story min-h-[42px] rounded-xl border border-neutral-300 px-5 py-2 text-sm text-neutral-700 dark:border-[#26262D] dark:text-neutral-300 cursor-pointer"
                 >
-                  Cancel
+                  {tr('Cancel', 'বাতিল')}
                 </button>
                 <button
                   type="submit"
-                  className="min-h-[42px] rounded-xl bg-[#FF2D46] px-6 py-2 text-sm font-semibold text-white hover:bg-[#E0243C] cursor-pointer"
+                  className="font-story min-h-[42px] rounded-xl bg-[#FF2D46] px-6 py-2 text-sm font-semibold text-white hover:bg-[#E0243C] cursor-pointer"
                 >
-                  Save Character
+                  {tr('Save Character', 'চরিত্র সংরক্ষণ করুন')}
                 </button>
               </div>
             </form>
