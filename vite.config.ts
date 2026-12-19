@@ -24,10 +24,12 @@ export default defineConfig(() => {
           name: 'PORAN STORY AI — Manga & Novel Studio',
           short_name: 'PORAN AI',
           description:
-            'Personal AI Manga, Anime Novel & Multilingual Story Writing Studio by Poran Studio.',
-          theme_color: '#0A0A0B',
-          background_color: '#0A0A0B',
+            'Personal AI Manga, Anime Novel & Multilingual Story Writing Studio with Firebase Cloud Sync.',
+          theme_color: '#07070A',
+          background_color: '#07070A',
           display: 'standalone',
+          orientation: 'portrait',
+          categories: ['books', 'productivity', 'entertainment'],
           start_url: '/',
           scope: '/',
           icons: [
@@ -52,6 +54,7 @@ export default defineConfig(() => {
           ],
         },
         workbox: {
+          maximumFileSizeToCacheInBytes: 6 * 1024 * 1024,
           globPatterns: ['**/*.{js,css,html,ico,png,svg,jpg,woff,woff2}'],
           navigateFallbackDenylist: [/^\/api\//],
           runtimeCaching: [

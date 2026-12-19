@@ -1,0 +1,375 @@
+rules_version = '2';
+
+service cloud.firestore {
+  match /databases/{database}/documents {
+
+    // Global default-deny safety net
+    match /{document=**} {
+      allow read, write: if false;
+    }
+
+    // ---- Primitive Helpers ----
+    function isSignedIn() {
+      return request.auth != null;
+    }
+
+    function isVerified() {
+      return isSignedIn() && request.auth.token.email_verified == true;
+    }
+
+    function isOwner(userId) {
+      return isVerified() && request.auth.uid == userId;
+    }
+
+    function isValidId(id) {
+      return id is string && id.size() >= 1 && id.size() <= 128 && id.matches('^[a-zA-Z0-9_\\-]+$');
+    }
+
+    function isBoundedString(val, minLen, maxLen) {
+      return val is string && val.size() >= minLen && val.size() <= maxLen;
+    }
+
+    function incoming() {
+      return request.resource.data;
+    }
+
+    function existing() {
+      return resource.data;
+    }
+
+    function projectPath(userId, projectId) {
+      return /databases/$(database)/documents/users/$(userId)/projects/$(projectId);
+    }
+
+    function hasOwnedProject(userId, projectId) {
+      return exists(projectPath(userId, projectId)) &&
+        get(projectPath(userId, projectId)).data.ownerId == userId;
+    }
+
+    // ---- Validation Blueprints (called on BOTH create & update) ----
+    function isValidProfile(data, userId) {
+      return data.keys().hasAll([
+          'ownerId', 'uiLanguage', 'defaultStoryLanguage', 'theme', 'autoSync', 'createdAt', 'updatedAt'
+        ]) &&
+        data.keys().hasOnly([
+          'ownerId', 'displayName', 'uiLanguage', 'defaultStoryLanguage', 'theme', 'autoSync', 'lastSyncedAt', 'createdAt', 'updatedAt'
+        ]) &&
+        data.ownerId == userId &&
+        (!('displayName' in data) || isBoundedString(data.displayName, 0, 120)) &&
+        isBoundedString(data.uiLanguage, 2, 40) &&
+        isBoundedString(data.defaultStoryLanguage, 2, 40) &&
+        (data.theme == 'dark' || data.theme == 'light') &&
+        data.autoSync is bool &&
+        (!('lastSyncedAt' in data) || data.lastSyncedAt is timestamp) &&
+        data.createdAt is timestamp &&
+        data.updatedAt is timestamp;
+    }
+
+    function isValidProject(data, userId, projectId) {
+      return data.keys().hasAll([
+          'id', 'ownerId', 'title', 'genre', 'primaryLanguage', 'synopsis', 'worldSetting',
+          'clientCreatedAt', 'clientUpdatedAt', 'createdAt', 'updatedAt'
+        ]) &&
+        data.keys().hasOnly([
+          'id', 'ownerId', 'title', 'genre', 'primaryLanguage', 'authorName', 'authorPhone', 'authorEmail',
+          'synopsis', 'worldSetting', 'clientCreatedAt', 'clientUpdatedAt', 'createdAt', 'updatedAt'
+        ]) &&
+        data.id == projectId &&
+        data.ownerId == userId &&
+        isBoundedString(data.title, 1, 200) &&
+        isBoundedString(data.genre, 0, 80) &&
+        isBoundedString(data.primaryLanguage, 2, 40) &&
+        (!('authorName' in data) || isBoundedString(data.authorName, 0, 160)) &&
+        (!('authorPhone' in data) || isBoundedString(data.authorPhone, 0, 40)) &&
+        (!('authorEmail' in data) || isBoundedString(data.authorEmail, 0, 160)) &&
+        isBoundedString(data.synopsis, 0, 5000) &&
+        isBoundedString(data.worldSetting, 0, 10000) &&
+        data.clientCreatedAt is number &&
+        data.clientUpdatedAt is number &&
+        data.createdAt is timestamp &&
+        data.updatedAt is timestamp;
+    }
+
+    function isValidCharacter(data, userId, characterId) {
+      return data.keys().hasAll([
+          'id', 'ownerId', 'projectId', 'name', 'altNames', 'role', 'age', 'gender',
+          'appearance', 'personality', 'powers', 'background', 'relationships',
+          'clientCreatedAt', 'clientUpdatedAt', 'createdAt', 'updatedAt'
+        ]) &&
+        data.keys().hasOnly([
+          'id', 'ownerId', 'projectId', 'name', 'altNames', 'role', 'age', 'gender',
+          'appearance', 'personality', 'powers', 'background', 'relationships',
+          'clientCreatedAt', 'clientUpdatedAt', 'createdAt', 'updatedAt'
+        ]) &&
+        data.id == characterId &&
+        data.ownerId == userId &&
+        isValidId(data.projectId) &&
+        isBoundedString(data.name, 1, 160) &&
+        isBoundedString(data.altNames, 0, 300) &&
+        isBoundedString(data.role, 0, 120) &&
+        isBoundedString(data.age, 0, 40) &&
+        isBoundedString(data.gender, 0, 40) &&
+        isBoundedString(data.appearance, 0, 3000) &&
+        isBoundedString(data.personality, 0, 3000) &&
+        isBoundedString(data.powers, 0, 3000) &&
+        isBoundedString(data.background, 0, 5000) &&
+        isBoundedString(data.relationships, 0, 3000) &&
+        data.clientCreatedAt is number &&
+        data.clientUpdatedAt is number &&
+        data.createdAt is timestamp &&
+        data.updatedAt is timestamp;
+    }
+
+    function isValidSeason(data, userId, seasonId) {
+      return data.keys().hasAll([
+          'id', 'ownerId', 'projectId', 'title', 'order', 'synopsis',
+          'clientCreatedAt', 'clientUpdatedAt', 'createdAt', 'updatedAt'
+        ]) &&
+        data.keys().hasOnly([
+          'id', 'ownerId', 'projectId', 'title', 'order', 'synopsis',
+          'clientCreatedAt', 'clientUpdatedAt', 'createdAt', 'updatedAt'
+        ]) &&
+        data.id == seasonId &&
+        data.ownerId == userId &&
+        isValidId(data.projectId) &&
+        isBoundedString(data.title, 1, 200) &&
+        data.order is number &&
+        isBoundedString(data.synopsis, 0, 5000) &&
+        data.clientCreatedAt is number &&
+        data.clientUpdatedAt is number &&
+        data.createdAt is timestamp &&
+        data.updatedAt is timestamp;
+    }
+
+    function isValidEpisode(data, userId, episodeId) {
+      return data.keys().hasAll([
+          'id', 'ownerId', 'projectId', 'seasonId', 'title', 'order', 'summary',
+          'clientCreatedAt', 'clientUpdatedAt', 'createdAt', 'updatedAt'
+        ]) &&
+        data.keys().hasOnly([
+          'id', 'ownerId', 'projectId', 'seasonId', 'title', 'order', 'summary',
+          'clientCreatedAt', 'clientUpdatedAt', 'createdAt', 'updatedAt'
+        ]) &&
+        data.id == episodeId &&
+        data.ownerId == userId &&
+        isValidId(data.projectId) &&
+        isValidId(data.seasonId) &&
+        isBoundedString(data.title, 1, 200) &&
+        data.order is number &&
+        isBoundedString(data.summary, 0, 5000) &&
+        data.clientCreatedAt is number &&
+        data.clientUpdatedAt is number &&
+        data.createdAt is timestamp &&
+        data.updatedAt is timestamp;
+    }
+
+    function isValidPage(data, userId, pageId) {
+      return data.keys().hasAll([
+          'id', 'ownerId', 'projectId', 'seasonId', 'episodeId', 'pageNumber', 'title', 'content',
+          'clientCreatedAt', 'clientUpdatedAt', 'createdAt', 'updatedAt'
+        ]) &&
+        data.keys().hasOnly([
+          'id', 'ownerId', 'projectId', 'seasonId', 'episodeId', 'pageNumber', 'title', 'content',
+          'clientCreatedAt', 'clientUpdatedAt', 'createdAt', 'updatedAt'
+        ]) &&
+        data.id == pageId &&
+        data.ownerId == userId &&
+        isValidId(data.projectId) &&
+        isValidId(data.seasonId) &&
+        isValidId(data.episodeId) &&
+        data.pageNumber is number &&
+        isBoundedString(data.title, 0, 200) &&
+        isBoundedString(data.content, 0, 150000) &&
+        data.clientCreatedAt is number &&
+        data.clientUpdatedAt is number &&
+        data.createdAt is timestamp &&
+        data.updatedAt is timestamp;
+    }
+
+    function isValidTranslation(data, userId, translationId) {
+      return data.keys().hasAll([
+          'id', 'ownerId', 'projectId', 'seasonId', 'episodeId', 'pageId', 'language',
+          'translatedContent', 'sourceUpdatedAt', 'clientUpdatedAt', 'createdAt', 'updatedAt'
+        ]) &&
+        data.keys().hasOnly([
+          'id', 'ownerId', 'projectId', 'seasonId', 'episodeId', 'pageId', 'language',
+          'translatedContent', 'sourceUpdatedAt', 'clientUpdatedAt', 'createdAt', 'updatedAt'
+        ]) &&
+        data.id == translationId &&
+        data.ownerId == userId &&
+        isValidId(data.projectId) &&
+        isValidId(data.seasonId) &&
+        isValidId(data.episodeId) &&
+        isValidId(data.pageId) &&
+        isBoundedString(data.language, 2, 40) &&
+        isBoundedString(data.translatedContent, 0, 150000) &&
+        data.sourceUpdatedAt is number &&
+        data.clientUpdatedAt is number &&
+        data.createdAt is timestamp &&
+        data.updatedAt is timestamp;
+    }
+
+    // ---- User-Scoped Private Collections ----
+    match /users/{userId} {
+
+      match /profile/{docId} {
+        allow get: if isValidId(userId) && isValidId(docId) && docId == 'info' && isOwner(userId);
+        allow list: if false;
+        allow create: if isValidId(userId) && isValidId(docId) && docId == 'info' &&
+          isOwner(userId) &&
+          isValidProfile(incoming(), userId) &&
+          incoming().createdAt == request.time &&
+          incoming().updatedAt == request.time;
+        allow update: if isValidId(userId) && isValidId(docId) && docId == 'info' &&
+          isOwner(userId) &&
+          isValidProfile(incoming(), userId) &&
+          incoming().ownerId == existing().ownerId &&
+          incoming().createdAt == existing().createdAt &&
+          incoming().updatedAt == request.time &&
+          incoming().diff(existing()).affectedKeys().hasOnly([
+            'displayName', 'uiLanguage', 'defaultStoryLanguage', 'theme', 'autoSync', 'lastSyncedAt', 'updatedAt'
+          ]);
+        allow delete: if isValidId(userId) && isValidId(docId) && docId == 'info' && isOwner(userId);
+      }
+
+      match /projects/{projectId} {
+        allow get: if isValidId(userId) && isValidId(projectId) && isOwner(userId);
+        allow list: if isOwner(userId) && resource.data.ownerId == request.auth.uid;
+        allow create: if isValidId(userId) && isValidId(projectId) &&
+          isOwner(userId) &&
+          isValidProject(incoming(), userId, projectId) &&
+          incoming().createdAt == request.time &&
+          incoming().updatedAt == request.time;
+        allow update: if isValidId(userId) && isValidId(projectId) &&
+          isOwner(userId) &&
+          isValidProject(incoming(), userId, projectId) &&
+          incoming().id == existing().id &&
+          incoming().ownerId == existing().ownerId &&
+          incoming().createdAt == existing().createdAt &&
+          incoming().updatedAt == request.time &&
+          incoming().diff(existing()).affectedKeys().hasOnly([
+            'title', 'genre', 'primaryLanguage', 'authorName', 'authorPhone', 'authorEmail',
+            'synopsis', 'worldSetting', 'clientUpdatedAt', 'updatedAt'
+          ]);
+        allow delete: if isValidId(userId) && isValidId(projectId) && isOwner(userId);
+      }
+
+      match /characters/{characterId} {
+        allow get: if isValidId(userId) && isValidId(characterId) && isOwner(userId);
+        allow list: if isOwner(userId) && resource.data.ownerId == request.auth.uid;
+        allow create: if isValidId(userId) && isValidId(characterId) &&
+          isOwner(userId) &&
+          isValidCharacter(incoming(), userId, characterId) &&
+          incoming().createdAt == request.time &&
+          incoming().updatedAt == request.time &&
+          hasOwnedProject(userId, incoming().projectId);
+        allow update: if isValidId(userId) && isValidId(characterId) &&
+          isOwner(userId) &&
+          isValidCharacter(incoming(), userId, characterId) &&
+          incoming().id == existing().id &&
+          incoming().ownerId == existing().ownerId &&
+          incoming().projectId == existing().projectId &&
+          incoming().createdAt == existing().createdAt &&
+          incoming().updatedAt == request.time &&
+          incoming().diff(existing()).affectedKeys().hasOnly([
+            'name', 'altNames', 'role', 'age', 'gender', 'appearance', 'personality',
+            'powers', 'background', 'relationships', 'clientUpdatedAt', 'updatedAt'
+          ]);
+        allow delete: if isValidId(userId) && isValidId(characterId) && isOwner(userId);
+      }
+
+      match /seasons/{seasonId} {
+        allow get: if isValidId(userId) && isValidId(seasonId) && isOwner(userId);
+        allow list: if isOwner(userId) && resource.data.ownerId == request.auth.uid;
+        allow create: if isValidId(userId) && isValidId(seasonId) &&
+          isOwner(userId) &&
+          isValidSeason(incoming(), userId, seasonId) &&
+          incoming().createdAt == request.time &&
+          incoming().updatedAt == request.time &&
+          hasOwnedProject(userId, incoming().projectId);
+        allow update: if isValidId(userId) && isValidId(seasonId) &&
+          isOwner(userId) &&
+          isValidSeason(incoming(), userId, seasonId) &&
+          incoming().id == existing().id &&
+          incoming().ownerId == existing().ownerId &&
+          incoming().projectId == existing().projectId &&
+          incoming().createdAt == existing().createdAt &&
+          incoming().updatedAt == request.time &&
+          incoming().diff(existing()).affectedKeys().hasOnly([
+            'title', 'order', 'synopsis', 'clientUpdatedAt', 'updatedAt'
+          ]);
+        allow delete: if isValidId(userId) && isValidId(seasonId) && isOwner(userId);
+      }
+
+      match /episodes/{episodeId} {
+        allow get: if isValidId(userId) && isValidId(episodeId) && isOwner(userId);
+        allow list: if isOwner(userId) && resource.data.ownerId == request.auth.uid;
+        allow create: if isValidId(userId) && isValidId(episodeId) &&
+          isOwner(userId) &&
+          isValidEpisode(incoming(), userId, episodeId) &&
+          incoming().createdAt == request.time &&
+          incoming().updatedAt == request.time &&
+          hasOwnedProject(userId, incoming().projectId);
+        allow update: if isValidId(userId) && isValidId(episodeId) &&
+          isOwner(userId) &&
+          isValidEpisode(incoming(), userId, episodeId) &&
+          incoming().id == existing().id &&
+          incoming().ownerId == existing().ownerId &&
+          incoming().projectId == existing().projectId &&
+          incoming().createdAt == existing().createdAt &&
+          incoming().updatedAt == request.time &&
+          incoming().diff(existing()).affectedKeys().hasOnly([
+            'seasonId', 'title', 'order', 'summary', 'clientUpdatedAt', 'updatedAt'
+          ]);
+        allow delete: if isValidId(userId) && isValidId(episodeId) && isOwner(userId);
+      }
+
+      match /pages/{pageId} {
+        allow get: if isValidId(userId) && isValidId(pageId) && isOwner(userId);
+        allow list: if isOwner(userId) && resource.data.ownerId == request.auth.uid;
+        allow create: if isValidId(userId) && isValidId(pageId) &&
+          isOwner(userId) &&
+          isValidPage(incoming(), userId, pageId) &&
+          incoming().createdAt == request.time &&
+          incoming().updatedAt == request.time &&
+          hasOwnedProject(userId, incoming().projectId);
+        allow update: if isValidId(userId) && isValidId(pageId) &&
+          isOwner(userId) &&
+          isValidPage(incoming(), userId, pageId) &&
+          incoming().id == existing().id &&
+          incoming().ownerId == existing().ownerId &&
+          incoming().projectId == existing().projectId &&
+          incoming().createdAt == existing().createdAt &&
+          incoming().updatedAt == request.time &&
+          incoming().diff(existing()).affectedKeys().hasOnly([
+            'seasonId', 'episodeId', 'pageNumber', 'title', 'content', 'clientUpdatedAt', 'updatedAt'
+          ]);
+        allow delete: if isValidId(userId) && isValidId(pageId) && isOwner(userId);
+      }
+
+      match /translations/{translationId} {
+        allow get: if isValidId(userId) && isValidId(translationId) && isOwner(userId);
+        allow list: if isOwner(userId) && resource.data.ownerId == request.auth.uid;
+        allow create: if isValidId(userId) && isValidId(translationId) &&
+          isOwner(userId) &&
+          isValidTranslation(incoming(), userId, translationId) &&
+          incoming().createdAt == request.time &&
+          incoming().updatedAt == request.time &&
+          hasOwnedProject(userId, incoming().projectId);
+        allow update: if isValidId(userId) && isValidId(translationId) &&
+          isOwner(userId) &&
+          isValidTranslation(incoming(), userId, translationId) &&
+          incoming().id == existing().id &&
+          incoming().ownerId == existing().ownerId &&
+          incoming().projectId == existing().projectId &&
+          incoming().pageId == existing().pageId &&
+          incoming().createdAt == existing().createdAt &&
+          incoming().updatedAt == request.time &&
+          incoming().diff(existing()).affectedKeys().hasOnly([
+            'translatedContent', 'sourceUpdatedAt', 'clientUpdatedAt', 'updatedAt'
+          ]);
+        allow delete: if isValidId(userId) && isValidId(translationId) && isOwner(userId);
+      }
+    }
+  }
+}

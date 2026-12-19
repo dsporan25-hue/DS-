@@ -17,6 +17,7 @@ export interface UiStrings {
   navTranslation: string;
   navVoice: string;
   navExport: string;
+  navCloud: string;
   navSettings: string;
   // Mobile bottom short labels
   mobHome: string;
@@ -24,6 +25,7 @@ export interface UiStrings {
   mobWrite: string;
   mobVoice: string;
   mobMore: string;
+  installAppLabel: string;
   // Dashboard
   continueWriting: string;
   activeProjectLabel: string;
@@ -118,12 +120,14 @@ const EN: UiStrings = {
   navTranslation: 'Translation',
   navVoice: 'Voice Studio',
   navExport: 'Export Center',
+  navCloud: 'Firebase Cloud',
   navSettings: 'Settings',
   mobHome: 'Home',
   mobStories: 'Stories',
   mobWrite: 'Write',
   mobVoice: 'Voice',
   mobMore: 'More',
+  installAppLabel: 'Install App',
   continueWriting: 'Continue Writing',
   activeProjectLabel: 'Featured Story',
   projectsStat: 'Projects',
@@ -214,12 +218,14 @@ const BN: UiStrings = {
   navTranslation: 'অনুবাদ স্টুডিও',
   navVoice: 'ভয়েস স্টুডিও',
   navExport: 'এক্সপোর্ট সেন্টার',
+  navCloud: 'ফায়ারবেস কন্ট্রোল',
   navSettings: 'সেটিংস',
   mobHome: 'হোম',
   mobStories: 'গল্প',
   mobWrite: 'লিখুন',
   mobVoice: 'ভয়েস',
   mobMore: 'আরও',
+  installAppLabel: 'অ্যাপ ইনস্টল',
   continueWriting: 'লেখা চালিয়ে যান',
   activeProjectLabel: 'নির্বাচিত গল্প',
   projectsStat: 'প্রজেক্ট',

@@ -1,5 +1,5 @@
 import React, { useRef, useState } from 'react';
-import { Download, Moon, Smartphone, Sun, Upload } from 'lucide-react';
+import { Cloud, Download, Moon, Smartphone, Sun, Upload } from 'lucide-react';
 import { AI_VOICES, SUPPORTED_LANGUAGES, StudioSettings, formatBytes } from '../types';
 import { FullWorkspaceData, restoreFullBackup } from '../lib/db';
 import { triggerDownload } from '../lib/exporters';
@@ -11,6 +11,8 @@ interface SettingsViewProps {
   aiConfigured: boolean | null;
   onUpdateSettings: (next: StudioSettings) => void;
   onDataRestored: () => Promise<void>;
+  onOpenCloud?: () => void;
+  onOpenInstall?: () => void;
   onNotify: (msg: string, tone?: 'info' | 'error' | 'success') => void;
 }
 
@@ -20,6 +22,8 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
   aiConfigured,
   onUpdateSettings,
   onDataRestored,
+  onOpenCloud,
+  onOpenInstall,
   onNotify,
 }) => {
   const { isInstallable, isInstalled, isIOS, install } = usePWAInstall();
@@ -297,23 +301,31 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
             {tr('Restore Backup JSON', 'ব্যাকআপ রিস্টোর করুন')}
           </button>
 
-          {!isInstalled && isInstallable && (
+          {onOpenCloud && (
             <button
-              onClick={install}
-              className="font-story inline-flex min-h-[42px] items-center gap-2 rounded-xl bg-[#FF2D46] px-4 py-2 text-xs font-semibold text-white hover:bg-[#E0243C] cursor-pointer"
+              onClick={onOpenCloud}
+              className="font-story inline-flex min-h-[42px] items-center gap-2 rounded-xl border border-[#FF2D46]/50 bg-[#FF2D46]/10 px-4 py-2 text-xs font-semibold text-[#FF2D46] hover:bg-[#FF2D46]/15 cursor-pointer"
             >
-              <Smartphone className="h-3.5 w-3.5" />
-              {tr('Install App to Device', 'অ্যাপ ইনস্টল করুন')}
+              <Cloud className="h-3.5 w-3.5" />
+              {tr('Open Firebase Cloud Control', 'ফায়ারবেস কন্ট্রোল খুলুন')}
             </button>
           )}
 
-          {!isInstalled && !isInstallable && isIOS && (
+          {!isInstalled && (onOpenInstall || isInstallable || isIOS) && (
             <button
-              onClick={() => setShowIOSGuide((v) => !v)}
-              className="font-story inline-flex min-h-[42px] items-center gap-2 rounded-xl border border-[#FF2D46]/60 px-4 py-2 text-xs font-semibold text-[#FF2D46] cursor-pointer"
+              onClick={() => {
+                if (onOpenInstall) {
+                  onOpenInstall();
+                } else if (isInstallable) {
+                  install();
+                } else {
+                  setShowIOSGuide((v) => !v);
+                }
+              }}
+              className="font-story inline-flex min-h-[42px] items-center gap-2 rounded-xl bg-[#FF2D46] px-4 py-2 text-xs font-semibold text-white hover:bg-[#E0243C] cursor-pointer"
             >
               <Smartphone className="h-3.5 w-3.5" />
-              {tr('Install on iPhone / iPad', 'iPhone/iPad-এ ইনস্টল করুন')}
+              {tr('Install Android / Mobile App', 'মোবাইলে অ্যাপ ইনস্টল করুন')}
             </button>
           )}
         </div>

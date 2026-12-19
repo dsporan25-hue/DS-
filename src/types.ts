@@ -7,6 +7,7 @@ export type ActiveView =
   | 'translation'
   | 'voice'
   | 'export'
+  | 'cloud'
   | 'settings';
 
 export interface LanguageOption {
@@ -47,6 +48,9 @@ export interface Project {
   title: string;
   genre: string;
   primaryLanguage: string; // e.g. 'Bengali'
+  authorName?: string;
+  authorPhone?: string;
+  authorEmail?: string;
   synopsis: string;
   worldSetting: string;
   coverImage?: string;
@@ -171,6 +175,8 @@ export interface StudioSettings {
   defaultAiVoice: string;
   offlineMode: boolean;
   skipSplash: boolean;
+  firebaseAutoSync?: boolean;
+  lastCloudSyncAt?: number;
   lastActiveProjectId?: string;
   lastActivePageId?: string;
 }

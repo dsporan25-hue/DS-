@@ -86,6 +86,9 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
             <div className="max-w-2xl">
               <div className="text-xs font-semibold tracking-wide text-[#FF6B7D]">
                 {t.activeProjectLabel} · {activeProject.primaryLanguage} · {activeProject.genre}
+                {activeProject.authorName
+                  ? ` · ${isBn ? 'লেখক' : 'By'} ${activeProject.authorName}`
+                  : ''}
               </div>
               <h1 className="mt-2 font-display text-5xl sm:text-6xl font-bold leading-[0.96] tracking-tight text-white">
                 {activeProject.title}

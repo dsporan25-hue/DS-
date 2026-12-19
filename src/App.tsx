@@ -1,6 +1,8 @@
-import React, { useCallback, useEffect, useState } from 'react';
+import React, { useCallback, useEffect, useRef, useState } from 'react';
+import type { User } from 'firebase/auth';
 import {
   BookOpen,
+  Cloud,
   Download,
   FolderKanban,
   Home,
@@ -9,6 +11,7 @@ import {
   PenLine,
   Plus,
   Settings,
+  Smartphone,
   Users,
   Volume2,
   X,
@@ -44,17 +47,25 @@ import {
   saveSeason,
   saveSettings,
   saveTranslation,
+  restoreFullBackup,
   STUDIO_IMAGES,
   purgeDemoData,
   uid,
 } from './lib/db';
+import {
+  pushWorkspaceToCloud,
+  subscribeToAuth,
+  testFirestoreConnection,
+} from './lib/firebase';
 import { fetchAiHealth } from './lib/api';
 import { getUiStrings } from './lib/i18n';
-import { useOnlineStatus } from './hooks/usePWA';
+import { useOnlineStatus, usePWAInstall } from './hooks/usePWA';
 import { useStoryPlayer } from './hooks/useStoryPlayer';
 import { SplashScreen } from './components/SplashScreen';
 import { CreateStoryModal } from './components/CreateStoryModal';
 import { LanguageSwitcher, QuickBnEnToggle } from './components/LanguageSwitcher';
+import { AndroidInstallModal } from './components/AndroidInstallModal';
+import { FirebaseControlView } from './components/FirebaseControlView';
 import { StudioImage } from './components/StudioImage';
 import { StoryAudioPlayer } from './components/StoryAudioPlayer';
 import { DashboardView } from './components/DashboardView';
@@ -69,6 +80,7 @@ import { SettingsView } from './components/SettingsView';
 
 export default function App() {
   const networkOnline = useOnlineStatus();
+  const pwa = usePWAInstall();
   const [data, setData] = useState<FullWorkspaceData>({
     projects: [],
     characters: [],
@@ -86,6 +98,12 @@ export default function App() {
   const [activeProjectId, setActiveProjectId] = useState<string>('');
   const [activePageId, setActivePageId] = useState<string>('');
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
+  const [installModalOpen, setInstallModalOpen] = useState(false);
+  const [installBannerDismissed, setInstallBannerDismissed] = useState(false);
+  const [fbUser, setFbUser] = useState<User | null>(null);
+  const [fbAuthReady, setFbAuthReady] = useState(false);
+  const [fbReachable, setFbReachable] = useState<boolean | null>(null);
+  const autoSyncTimerRef = useRef<number | null>(null);
   const [storyModal, setStoryModal] = useState<{ open: boolean; editing: Project | null }>({
     open: false,
     editing: null,
@@ -126,9 +144,17 @@ export default function App() {
     fetchAiHealth()
       .then((h) => setAiConfigured(h.aiConfigured))
       .catch(() => setAiConfigured(false));
+    testFirestoreConnection()
+      .then((ok) => setFbReachable(ok))
+      .catch(() => setFbReachable(false));
+    const unsub = subscribeToAuth((user) => {
+      setFbUser(user);
+      setFbAuthReady(true);
+    });
+    return () => unsub();
   }, [refreshData]);
 
-  // Apply theme & document direction (RTL when Arabic UI selected)
+  // Apply theme, Android status-bar theme-color, & document direction
   const uiLang = data.settings.uiLanguage || 'English';
   const uiMeta = getLanguageMeta(uiLang);
   const t = getUiStrings(uiLang);
@@ -142,6 +168,10 @@ export default function App() {
     }
     root.dir = uiMeta.dir;
     root.lang = uiMeta.code;
+    const metaTheme = document.querySelector('meta[name="theme-color"]');
+    if (metaTheme) {
+      metaTheme.setAttribute('content', data.settings.theme === 'dark' ? '#07070A' : '#FFFFFF');
+    }
   }, [data.settings.theme, uiMeta.dir, uiMeta.code]);
 
   const navItems: Array<{ id: ActiveView; label: string; icon: React.ComponentType<{ className?: string }> }> = [
@@ -153,12 +183,37 @@ export default function App() {
     { id: 'translation', label: t.navTranslation, icon: Languages },
     { id: 'voice', label: t.navVoice, icon: Volume2 },
     { id: 'export', label: t.navExport, icon: Download },
+    { id: 'cloud', label: t.navCloud, icon: Cloud },
     { id: 'settings', label: t.navSettings, icon: Settings },
   ];
 
   const isOffline = !networkOnline || data.settings.offlineMode;
   const activeProject =
     data.projects.find((p) => p.id === activeProjectId) || data.projects[0] || null;
+
+  const scheduleCloudAutoSync = useCallback(
+    (latestData?: FullWorkspaceData) => {
+      if (!fbUser || !networkOnline || data.settings.offlineMode || !data.settings.firebaseAutoSync) {
+        return;
+      }
+      if (autoSyncTimerRef.current) window.clearTimeout(autoSyncTimerRef.current);
+      autoSyncTimerRef.current = window.setTimeout(async () => {
+        try {
+          const snapshot = latestData || (await loadAllWorkspaceData());
+          await pushWorkspaceToCloud(fbUser.uid, snapshot);
+        } catch {
+          // Silent background failure; manual control shows detailed errors
+        }
+      }, 2500);
+    },
+    [fbUser, networkOnline, data.settings.offlineMode, data.settings.firebaseAutoSync]
+  );
+
+  useEffect(() => {
+    return () => {
+      if (autoSyncTimerRef.current) window.clearTimeout(autoSyncTimerRef.current);
+    };
+  }, []);
 
   const handleUpdateSettings = async (next: StudioSettings) => {
     await saveSettings(next);
@@ -204,7 +259,8 @@ export default function App() {
       notify(`Created “${payload.title}”.`, 'success');
     }
     setStoryModal({ open: false, editing: null });
-    await refreshData();
+    const loaded = await refreshData();
+    scheduleCloudAutoSync(loaded);
   };
 
   const handleDuplicateProject = async (projectId: string) => {
@@ -374,13 +430,15 @@ export default function App() {
         ...prev,
         pages: prev.pages.map((p) => (p.id === next.id ? next : p)),
       }));
+      scheduleCloudAutoSync();
     },
-    [data.projects]
+    [data.projects, scheduleCloudAutoSync]
   );
 
   const handleSaveTranslation = async (tr: PageTranslation) => {
     await saveTranslation(tr);
-    await refreshData();
+    const loaded = await refreshData();
+    scheduleCloudAutoSync(loaded);
   };
 
   const handleDeleteTranslation = async (id: string) => {
@@ -533,6 +591,15 @@ export default function App() {
           </nav>
 
           <div className="border-t border-neutral-200 p-4 space-y-2.5 text-[11px] dark:border-[#252734]">
+            {!pwa.isInstalled && (
+              <button
+                onClick={() => setInstallModalOpen(true)}
+                className="font-story flex min-h-[38px] w-full items-center justify-center gap-2 rounded-xl border border-[#FF2D46]/40 bg-[#FF2D46]/10 px-3 text-xs font-semibold text-[#FF2D46] hover:bg-[#FF2D46]/15 cursor-pointer"
+              >
+                <Smartphone className="h-3.5 w-3.5" />
+                {t.installAppLabel}
+              </button>
+            )}
             <div className="flex items-center justify-between gap-2">
               <span className="text-[10px] font-semibold text-neutral-500 font-story truncate">
                 {uiLang === 'Bengali' ? 'দ্রুত ভাষা' : 'Quick'}
@@ -560,8 +627,8 @@ export default function App() {
 
         {/* Main Content Column */}
         <div className="flex flex-1 flex-col min-w-0 studio-canvas">
-          {/* Persistent Top Bar on EVERY page with Global Language Switcher */}
-          <header className="sticky top-0 z-30 flex h-14 items-center justify-between gap-2 sm:gap-3 border-b border-neutral-200/80 bg-white/90 px-3 sm:px-4 backdrop-blur-md lg:h-16 lg:px-8 dark:border-[#252734] dark:bg-[#07070A]/85">
+          {/* Persistent Android App Bar on EVERY page */}
+          <header className="pt-safe sticky top-0 z-30 flex min-h-[56px] items-center justify-between gap-2 sm:gap-3 border-b border-neutral-200/80 bg-white/95 px-3 sm:px-4 backdrop-blur-md lg:h-16 lg:px-8 dark:border-[#252734] dark:bg-[#07070A]/90">
             <div className="flex items-center gap-2 sm:gap-3 min-w-0">
               <button
                 onClick={() => setActiveView('dashboard')}
@@ -571,7 +638,7 @@ export default function App() {
                 <img
                   src={STUDIO_IMAGES.logo}
                   alt="PORAN STORY AI"
-                  className="h-8 w-8 rounded-lg border border-neutral-200 dark:border-[#252734] object-cover shrink-0"
+                  className="h-8 w-8 rounded-xl border border-neutral-200 dark:border-[#252734] object-cover shrink-0"
                 />
                 <span className="hidden sm:inline font-display text-xl font-bold tracking-wide text-neutral-900 dark:text-white whitespace-nowrap">
                   PORAN <span className="text-[#FF2D46]">AI</span>
@@ -579,20 +646,35 @@ export default function App() {
               </button>
               <span className="hidden lg:block font-story truncate text-sm font-semibold text-neutral-700 dark:text-neutral-200">
                 {navItems.find((n) => n.id === activeView)?.label}
-                {activeProject && activeView !== 'stories' && activeView !== 'settings'
+                {activeProject && activeView !== 'stories' && activeView !== 'settings' && activeView !== 'cloud'
                   ? ` · ${activeProject.title}`
                   : ''}
               </span>
             </div>
 
             <div className="flex items-center gap-1.5 sm:gap-2.5 shrink-0">
-              <span
-                className={`hidden md:inline text-xs font-medium whitespace-nowrap lg:hidden ${
-                  isOffline ? 'text-amber-500' : 'text-green-600 dark:text-green-400'
+              {/* Quick Firebase Cloud Control button */}
+              <button
+                onClick={() => setActiveView('cloud')}
+                aria-label={t.navCloud}
+                title={t.navCloud}
+                className={`relative inline-flex h-9 w-9 items-center justify-center rounded-xl border transition-colors cursor-pointer shrink-0 ${
+                  activeView === 'cloud'
+                    ? 'border-[#FF2D46] bg-[#FF2D46]/15 text-[#FF2D46]'
+                    : 'border-neutral-200 bg-neutral-50 text-neutral-700 hover:border-[#FF2D46] dark:border-[#252734] dark:bg-[#13141B] dark:text-neutral-200'
                 }`}
               >
-                {isOffline ? t.offlineShort : t.onlineShort}
-              </span>
+                <Cloud className="h-4 w-4" />
+                <span
+                  className={`absolute right-1 top-1 h-2 w-2 rounded-full ${
+                    isOffline
+                      ? 'bg-amber-500'
+                      : fbUser
+                      ? 'bg-green-500'
+                      : 'bg-neutral-400'
+                  }`}
+                />
+              </button>
 
               {/* One-tap বাংলা / EN Switcher visible on EVERY page */}
               <QuickBnEnToggle
@@ -613,16 +695,60 @@ export default function App() {
               <button
                 onClick={() => setStoryModal({ open: true, editing: null })}
                 aria-label={t.newStory}
-                className="inline-flex min-h-[36px] sm:min-h-[38px] items-center gap-1.5 rounded-xl bg-[#FF2D46] px-2.5 sm:px-4 py-2 text-xs font-semibold text-white hover:bg-[#E0243C] whitespace-nowrap cursor-pointer shrink-0"
+                className="inline-flex min-h-[36px] sm:min-h-[38px] items-center gap-1.5 rounded-xl bg-[#FF2D46] px-2.5 sm:px-4 py-2 text-xs font-semibold text-white hover:bg-[#E0243C] active:scale-[0.97] transition-transform whitespace-nowrap cursor-pointer shrink-0"
               >
-                <Plus className="h-3.5 w-3.5" />
+                <Plus className="h-4 w-4" />
                 <span className="hidden sm:inline font-story">{t.newStory}</span>
               </button>
             </div>
           </header>
 
+          {/* Beginner-friendly Android Install Strip (auto-hidden when already installed) */}
+          {!pwa.isInstalled && !installBannerDismissed && activeView === 'dashboard' && (
+            <div className="mx-4 mt-4 lg:mx-8 flex items-center justify-between gap-3 rounded-2xl border border-[#FF2D46]/30 bg-gradient-to-r from-[#FF2D46]/12 via-white to-white px-4 py-3 dark:from-[#FF2D46]/15 dark:via-[#13141B] dark:to-[#13141B]">
+              <button
+                onClick={() => setInstallModalOpen(true)}
+                className="flex min-w-0 flex-1 items-center gap-3 text-left cursor-pointer"
+              >
+                <img
+                  src={STUDIO_IMAGES.logo}
+                  alt="PORAN STORY AI"
+                  className="h-10 w-10 rounded-xl border border-neutral-200 dark:border-[#252734] object-cover shrink-0"
+                />
+                <div className="min-w-0">
+                  <div className="font-story truncate text-xs sm:text-sm font-bold text-neutral-900 dark:text-white">
+                    {uiLang === 'Bengali'
+                      ? 'মোবাইলে PORAN STORY AI অ্যাপ ইনস্টল করুন'
+                      : 'Install PORAN STORY AI as an Android App'}
+                  </div>
+                  <div className="font-story truncate text-[11px] text-neutral-500 dark:text-neutral-400">
+                    {uiLang === 'Bengali'
+                      ? 'সহজ ধাপ দেখুন ও অফলাইনে ব্যবহার করুন'
+                      : 'Step-by-step guide · Works offline on your phone'}
+                  </div>
+                </div>
+              </button>
+              <div className="flex items-center gap-1.5 shrink-0">
+                <button
+                  onClick={() => setInstallModalOpen(true)}
+                  className="font-story inline-flex min-h-[34px] items-center gap-1 rounded-xl bg-[#FF2D46] px-3 text-xs font-semibold text-white hover:bg-[#E0243C] cursor-pointer"
+                >
+                  <Smartphone className="h-3.5 w-3.5" />
+                  <span>{uiLang === 'Bengali' ? 'ইনস্টল' : 'Install'}</span>
+                </button>
+                <button
+                  onClick={() => setInstallBannerDismissed(true)}
+                  aria-label="Dismiss"
+                  className="inline-flex h-8 w-8 items-center justify-center rounded-lg text-neutral-400 hover:text-neutral-700 dark:hover:text-white cursor-pointer"
+                >
+                  <X className="h-4 w-4" />
+                </button>
+              </div>
+            </div>
+          )}
+
           {/* Main Active View */}
-          <main className="flex-1 px-4 pt-5 pb-24 lg:px-8 lg:pt-7 lg:pb-10">
+          <main className="flex-1 px-4 pt-5 pb-28 lg:px-8 lg:pt-7 lg:pb-10">
             {activeView === 'dashboard' && (
               <DashboardView
                 projects={data.projects}
@@ -783,6 +909,23 @@ export default function App() {
                 onNotify={notify}
               />
             )}
+            {activeView === 'cloud' && (
+              <FirebaseControlView
+                user={fbUser}
+                authReady={fbAuthReady}
+                cloudReachable={fbReachable}
+                isOffline={isOffline}
+                allData={data}
+                settings={data.settings}
+                uiLanguage={uiLang}
+                onUpdateSettings={handleUpdateSettings}
+                onRestoreFromCloud={async (cloudData) => {
+                  await restoreFullBackup(cloudData);
+                  await refreshData();
+                }}
+                onNotify={notify}
+              />
+            )}
             {activeView === 'settings' && (
               <SettingsView
                 settings={data.settings}
@@ -792,6 +935,8 @@ export default function App() {
                 onDataRestored={async () => {
                   await refreshData();
                 }}
+                onOpenCloud={() => setActiveView('cloud')}
+                onOpenInstall={() => setInstallModalOpen(true)}
                 onNotify={notify}
               />
             )}
@@ -799,8 +944,8 @@ export default function App() {
         </div>
       </div>
 
-      {/* Mobile Bottom Tab Bar */}
-      <nav className="fixed bottom-0 left-0 right-0 z-30 grid grid-cols-5 border-t border-neutral-200 bg-white/95 backdrop-blur-md pb-safe lg:hidden dark:border-[#252734] dark:bg-[#0D0E13]/95">
+      {/* Android Material-Style Bottom Navigation Bar */}
+      <nav className="fixed bottom-0 left-0 right-0 z-30 grid grid-cols-5 border-t border-neutral-200/90 bg-white/95 backdrop-blur-md pb-safe lg:hidden dark:border-[#252734] dark:bg-[#0D0E13]/95">
         {(
           [
             { id: 'dashboard', label: t.mobHome, icon: Home },
@@ -818,23 +963,47 @@ export default function App() {
                 setActiveView(tab.id);
                 setMobileMenuOpen(false);
               }}
-              className={`flex h-14 flex-col items-center justify-center gap-0.5 text-[10px] font-semibold cursor-pointer ${
-                active ? 'text-[#FF2D46]' : 'text-neutral-500 dark:text-neutral-400'
-              }`}
+              className="flex h-[62px] flex-col items-center justify-center gap-0.5 text-[10px] font-semibold cursor-pointer active:scale-95 transition-transform"
             >
-              <Icon className="h-5 w-5" />
-              <span className="font-story">{tab.label}</span>
+              <span
+                className={`flex h-7 w-12 items-center justify-center rounded-full transition-colors ${
+                  active
+                    ? 'bg-[#FF2D46]/15 text-[#FF2D46]'
+                    : 'text-neutral-500 dark:text-neutral-400'
+                }`}
+              >
+                <Icon className="h-[19px] w-[19px]" />
+              </span>
+              <span
+                className={`font-story ${
+                  active ? 'text-[#FF2D46]' : 'text-neutral-500 dark:text-neutral-400'
+                }`}
+              >
+                {tab.label}
+              </span>
             </button>
           );
         })}
         <button
           onClick={() => setMobileMenuOpen((v) => !v)}
-          className={`flex h-14 flex-col items-center justify-center gap-0.5 text-[10px] font-semibold cursor-pointer ${
-            mobileMenuOpen ? 'text-[#FF2D46]' : 'text-neutral-500 dark:text-neutral-400'
-          }`}
+          className="flex h-[62px] flex-col items-center justify-center gap-0.5 text-[10px] font-semibold cursor-pointer active:scale-95 transition-transform"
         >
-          {mobileMenuOpen ? <X className="h-5 w-5" /> : <Menu className="h-5 w-5" />}
-          <span className="font-story">{t.mobMore}</span>
+          <span
+            className={`flex h-7 w-12 items-center justify-center rounded-full transition-colors ${
+              mobileMenuOpen || activeView === 'cloud' || activeView === 'settings'
+                ? 'bg-[#FF2D46]/15 text-[#FF2D46]'
+                : 'text-neutral-500 dark:text-neutral-400'
+            }`}
+          >
+            {mobileMenuOpen ? <X className="h-[19px] w-[19px]" /> : <Menu className="h-[19px] w-[19px]" />}
+          </span>
+          <span
+            className={`font-story ${
+              mobileMenuOpen ? 'text-[#FF2D46]' : 'text-neutral-500 dark:text-neutral-400'
+            }`}
+          >
+            {t.mobMore}
+          </span>
         </button>
       </nav>
 
@@ -867,9 +1036,22 @@ export default function App() {
                 />
               </div>
             </div>
+            {!pwa.isInstalled && (
+              <button
+                onClick={() => {
+                  setMobileMenuOpen(false);
+                  setInstallModalOpen(true);
+                }}
+                className="font-story mb-3 flex min-h-[48px] w-full items-center justify-center gap-2 rounded-2xl bg-[#FF2D46] px-4 text-sm font-semibold text-white active:scale-[0.98] transition-transform cursor-pointer"
+              >
+                <Smartphone className="h-4 w-4" />
+                {t.installAppLabel}
+              </button>
+            )}
             <div className="grid grid-cols-2 gap-2.5">
               {(
                 [
+                  { id: 'cloud', label: t.navCloud, icon: Cloud },
                   { id: 'structure', label: t.navStructure, icon: FolderKanban },
                   { id: 'characters', label: t.navCharacters, icon: Users },
                   { id: 'translation', label: t.navTranslation, icon: Languages },
@@ -885,20 +1067,31 @@ export default function App() {
                       setActiveView(item.id);
                       setMobileMenuOpen(false);
                     }}
-                    className={`flex min-h-[48px] items-center gap-2.5 rounded-xl border px-3.5 text-xs font-semibold cursor-pointer font-story ${
+                    className={`flex min-h-[48px] items-center gap-2.5 rounded-2xl border px-3.5 text-xs font-semibold cursor-pointer font-story active:scale-[0.98] transition-transform ${
                       activeView === item.id
                         ? 'border-[#FF2D46] bg-[#FF2D46]/10 text-[#FF2D46]'
                         : 'border-neutral-200 text-neutral-800 dark:border-[#252734] dark:text-neutral-200'
                     }`}
                   >
-                    <Icon className="h-4 w-4" />
-                    {item.label}
+                    <Icon className="h-4 w-4 shrink-0" />
+                    <span className="truncate">{item.label}</span>
                   </button>
                 );
               })}
             </div>
           </div>
         </div>
+      )}
+
+      {installModalOpen && (
+        <AndroidInstallModal
+          uiLanguage={uiLang}
+          isInstallable={pwa.isInstallable}
+          isInstalled={pwa.isInstalled}
+          isIOS={pwa.isIOS}
+          onInstall={pwa.install}
+          onClose={() => setInstallModalOpen(false)}
+        />
       )}
 
       {storyModal.open && (

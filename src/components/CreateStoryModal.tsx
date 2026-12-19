@@ -25,6 +25,9 @@ export const CreateStoryModal: React.FC<CreateStoryModalProps> = ({
   const [primaryLanguage, setPrimaryLanguage] = useState(
     initialProject?.primaryLanguage || defaultLanguage
   );
+  const [authorName, setAuthorName] = useState(initialProject?.authorName || '');
+  const [authorPhone, setAuthorPhone] = useState(initialProject?.authorPhone || '');
+  const [authorEmail, setAuthorEmail] = useState(initialProject?.authorEmail || '');
   const [synopsis, setSynopsis] = useState(initialProject?.synopsis || '');
   const [worldSetting, setWorldSetting] = useState(initialProject?.worldSetting || '');
   const [coverImage, setCoverImage] = useState(initialProject?.coverImage || '');
@@ -56,6 +59,9 @@ export const CreateStoryModal: React.FC<CreateStoryModalProps> = ({
         title: title.trim(),
         genre: genre.trim() || 'Manga / Anime Novel',
         primaryLanguage,
+        authorName: authorName.trim() || undefined,
+        authorPhone: authorPhone.trim() || undefined,
+        authorEmail: authorEmail.trim() || undefined,
         synopsis: synopsis.trim(),
         worldSetting: worldSetting.trim(),
         coverImage: coverImage || undefined,
@@ -126,6 +132,54 @@ export const CreateStoryModal: React.FC<CreateStoryModalProps> = ({
                   </option>
                 ))}
               </select>
+            </div>
+          </div>
+
+          {/* Author Details (optional — phone & email not required) */}
+          <div className="rounded-xl border border-neutral-200 bg-neutral-50/70 p-3.5 space-y-3 dark:border-[#26262D] dark:bg-[#0A0A0B]/70">
+            <div className="font-story text-xs font-semibold text-neutral-700 dark:text-neutral-300">
+              {tr('Author Details (optional)', 'লেখকের তথ্য (ঐচ্ছিক)')}
+            </div>
+            <div className="grid gap-3 sm:grid-cols-3">
+              <div>
+                <label className="font-story mb-1 block text-[11px] font-medium text-neutral-600 dark:text-neutral-400">
+                  {tr('Author Name', 'লেখকের নাম')}
+                </label>
+                <input
+                  type="text"
+                  value={authorName}
+                  onChange={(e) => setAuthorName(e.target.value)}
+                  maxLength={160}
+                  placeholder={tr('e.g., Poran', 'যেমন: পরাণ')}
+                  className="font-story w-full rounded-xl border border-neutral-300 bg-white px-3 py-2 text-sm text-neutral-900 outline-none focus:border-[#FF2D46] dark:border-[#26262D] dark:bg-[#121215] dark:text-white"
+                />
+              </div>
+              <div>
+                <label className="font-story mb-1 block text-[11px] font-medium text-neutral-600 dark:text-neutral-400">
+                  {tr('Phone (optional)', 'ফোন নাম্বার (ঐচ্ছিক)')}
+                </label>
+                <input
+                  type="tel"
+                  value={authorPhone}
+                  onChange={(e) => setAuthorPhone(e.target.value)}
+                  maxLength={40}
+                  placeholder={tr('Optional phone', 'ফোন নাম্বার (না দিলেও হবে)')}
+                  className="font-story w-full rounded-xl border border-neutral-300 bg-white px-3 py-2 text-sm text-neutral-900 outline-none focus:border-[#FF2D46] dark:border-[#26262D] dark:bg-[#121215] dark:text-white"
+                />
+              </div>
+              <div>
+                <label className="font-story mb-1 block text-[11px] font-medium text-neutral-600 dark:text-neutral-400">
+                  {tr('Email (optional)', 'ইমেইল (ঐচ্ছিক)')}
+                </label>
+                <input
+                  type="email"
+                  value={authorEmail}
+                  onChange={(e) => setAuthorEmail(e.target.value)}
+                  maxLength={160}
+                  placeholder={tr('Optional email', 'ইমেইল (না দিলেও হবে)')}
+                  className="font-story w-full rounded-xl border border-neutral-300 bg-white px-3 py-2 text-sm text-neutral-900 outline-none focus:border-[#FF2D46] dark:border-[#26262D] dark:bg-[#121215] dark:text-white"
+                />
+              </div>
             </div>
           </div>
 

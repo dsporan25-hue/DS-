@@ -42,6 +42,7 @@ export const StoriesView: React.FC<StoriesViewProps> = ({
       p.title.toLowerCase().includes(q) ||
       p.genre.toLowerCase().includes(q) ||
       p.primaryLanguage.toLowerCase().includes(q) ||
+      (p.authorName || '').toLowerCase().includes(q) ||
       p.synopsis.toLowerCase().includes(q)
     );
   });
@@ -132,6 +133,16 @@ export const StoriesView: React.FC<StoriesViewProps> = ({
 
                 <div className="flex flex-1 flex-col justify-between p-4">
                   <div>
+                    {proj.authorName && (
+                      <div className="font-story mb-1.5 text-xs font-semibold text-[#FF2D46]">
+                        {tr('Author:', 'লেখক:')} {proj.authorName}
+                        {(proj.authorPhone || proj.authorEmail) && (
+                          <span className="ml-1.5 font-normal text-neutral-500 dark:text-neutral-400">
+                            · {[proj.authorPhone, proj.authorEmail].filter(Boolean).join(' · ')}
+                          </span>
+                        )}
+                      </div>
+                    )}
                     <p className="font-story line-clamp-2 text-xs leading-relaxed text-neutral-600 dark:text-neutral-400">
                       {proj.synopsis || tr('No synopsis added yet.', 'এখনো কোনো সারসংক্ষেপ যোগ করা হয়নি।')}
                     </p>

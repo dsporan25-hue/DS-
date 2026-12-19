@@ -91,15 +91,23 @@ export function exportCollectionTxt(
   language: string,
   scopeLabel: string
 ): { fileName: string; sizeBytes: number } {
+  const authorLine = [
+    project.authorName ? `Author: ${project.authorName}` : '',
+    project.authorPhone ? `Phone: ${project.authorPhone}` : '',
+    project.authorEmail ? `Email: ${project.authorEmail}` : '',
+  ]
+    .filter(Boolean)
+    .join(' | ');
   const lines: string[] = [
     `PORAN STORY AI — ${project.title}`,
     `Scope: ${scopeLabel} | Language: ${language}`,
     `Genre: ${project.genre}`,
+    authorLine,
     '',
     project.synopsis ? `Synopsis: ${project.synopsis}` : '',
     '='.repeat(50),
     '',
-  ];
+  ].filter((l, i) => !(i === 3 && !authorLine));
 
   for (const season of seasons) {
     const sEpisodes = episodes.filter((e) => e.seasonId === season.id).sort((a, b) => a.order - b.order);
@@ -145,9 +153,25 @@ export async function exportProjectDocx(
       children: [
         new TextRun({ text: `${project.genre} · Primary Language: ${project.primaryLanguage}`, italics: true, color: '666666' }),
       ],
-      spacing: { after: 200 },
+      spacing: { after: project.authorName || project.authorPhone || project.authorEmail ? 80 : 200 },
     }),
   ];
+
+  const docxAuthorMeta = [
+    project.authorName ? `Author: ${project.authorName}` : '',
+    project.authorPhone ? `Phone: ${project.authorPhone}` : '',
+    project.authorEmail ? `Email: ${project.authorEmail}` : '',
+  ]
+    .filter(Boolean)
+    .join(' · ');
+  if (docxAuthorMeta) {
+    children.push(
+      new Paragraph({
+        children: [new TextRun({ text: docxAuthorMeta, bold: true, color: '333333' })],
+        spacing: { after: 200 },
+      })
+    );
+  }
 
   if (project.synopsis) {
     children.push(
@@ -356,6 +380,19 @@ export function exportPrintablePdf(
     <div class="brand">PORAN STORY AI · Poran Studio</div>
     <h1>${escapeHtml(project.title)}</h1>
     <div class="meta">${escapeHtml(project.genre)} · Primary Language: ${escapeHtml(project.primaryLanguage)} · Generated ${new Date().toLocaleDateString()}</div>
+    ${
+      project.authorName || project.authorPhone || project.authorEmail
+        ? `<div class="meta" style="margin-top:6px;font-weight:600;color:#222">${escapeHtml(
+            [
+              project.authorName ? `Author: ${project.authorName}` : '',
+              project.authorPhone ? `Phone: ${project.authorPhone}` : '',
+              project.authorEmail ? `Email: ${project.authorEmail}` : '',
+            ]
+              .filter(Boolean)
+              .join(' · ')
+          )}</div>`
+        : ''
+    }
     ${project.synopsis ? `<p style="margin-top:14px">${escapeHtml(project.synopsis)}</p>` : ''}
   </div>
   ${charsHtml}
@@ -431,6 +468,9 @@ export async function exportProjectZip(
       [
         `Project: ${project.title}`,
         `Genre: ${project.genre}`,
+        project.authorName ? `Author: ${project.authorName}` : '',
+        project.authorPhone ? `Phone: ${project.authorPhone}` : '',
+        project.authorEmail ? `Email: ${project.authorEmail}` : '',
         `Primary Language: ${project.primaryLanguage}`,
         `Exported: ${new Date().toISOString()}`,
         `Languages Included: ${languages.join(', ')}`,
@@ -438,7 +478,9 @@ export async function exportProjectZip(
         `Synopsis:\n${project.synopsis}`,
         '',
         `World Setting:\n${project.worldSetting}`,
-      ].join('\n')
+      ]
+        .filter((line) => line !== undefined)
+        .join('\n')
   );
   rootFolder.file('Characters.txt', UTF8_BOM + (charLines.join('\n') || 'No characters yet.'));
 
