@@ -1,0 +1,83 @@
+@import "tailwindcss";
+@custom-variant dark (&:where(.dark, .dark *));
+
+@theme {
+  --font-display: "Barlow Condensed", "Hind Siliguri", sans-serif;
+  --font-sans: "Manrope", "Hind Siliguri", "Noto Sans JP", system-ui, -apple-system, sans-serif;
+  --font-bengali: "Hind Siliguri", "Manrope", sans-serif;
+  --font-mono: "JetBrains Mono", ui-monospace, SFMono-Regular, monospace;
+  --color-crimson: #ff2d46;
+  --color-crimson-hover: #e0243c;
+  --color-crimson-soft: #ff6b7d;
+  --color-ink: #07070a;
+  --color-rail: #0d0e13;
+  --color-panel: #13141b;
+  --color-elevated: #1a1c26;
+  --color-hairline: #252734;
+}
+
+:root {
+  color-scheme: light dark;
+}
+
+html,
+body,
+#root {
+  min-height: 100%;
+}
+
+body {
+  font-family: var(--font-sans);
+  overflow-x: hidden;
+}
+
+.studio-canvas {
+  background-image:
+    radial-gradient(ellipse 80% 50% at 50% -10%, rgba(255, 45, 70, 0.08), transparent 65%),
+    radial-gradient(rgba(148, 152, 175, 0.09) 1px, transparent 1px);
+  background-size: 100% 100%, 22px 22px;
+}
+
+.font-display {
+  font-family: var(--font-display);
+}
+
+.font-story {
+  font-family: "Hind Siliguri", "Noto Sans JP", "Manrope", system-ui, sans-serif;
+}
+
+.tabular-nums {
+  font-variant-numeric: tabular-nums;
+}
+
+::-webkit-scrollbar {
+  width: 6px;
+  height: 6px;
+}
+
+::-webkit-scrollbar-track {
+  background: transparent;
+}
+
+::-webkit-scrollbar-thumb {
+  background: rgba(128, 132, 150, 0.35);
+  border-radius: 9999px;
+}
+
+::-webkit-scrollbar-thumb:hover {
+  background: rgba(255, 45, 70, 0.6);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+  }
+}
+
+.pb-safe {
+  padding-bottom: env(safe-area-inset-bottom, 0px);
+}

@@ -1,0 +1,16 @@
+#!/bin/sh
+# PORAN STORY AI Gradle launcher
+# Uses gradle-wrapper.jar if present, or falls back to system Gradle (used by CI setup-gradle)
+
+APP_HOME=$(CDPATH= cd -- "$(dirname -- "$0")" && pwd)
+WRAPPER_JAR="$APP_HOME/gradle/wrapper/gradle-wrapper.jar"
+
+if [ -f "$WRAPPER_JAR" ]; then
+    exec java -classpath "$WRAPPER_JAR" org.gradle.wrapper.GradleWrapperMain "$@"
+elif command -v gradle >/dev/null 2>&1; then
+    exec gradle -p "$APP_HOME" "$@"
+else
+    echo "ERROR: Neither gradle/wrapper/gradle-wrapper.jar nor 'gradle' on PATH was found." >&2
+    echo "Install Gradle 8.10.2+ or open /android in Android Studio to generate the wrapper JAR." >&2
+    exit 1
+fi

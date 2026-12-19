@@ -1,0 +1,6 @@
+{
+  "name": "PORAN STORY AI",
+  "description": "Personal AI Manga, Anime Novel & Multilingual Story Writing Studio by Poran Studio. Write in Bengali or 13+ languages with Gemini story assistance, voice narration, offline storage, and TXT/PDF/DOCX/ZIP exports.",
+  "requestFramePermissions": ["microphone"],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}
