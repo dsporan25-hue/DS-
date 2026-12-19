@@ -29,9 +29,13 @@ import android.widget.Toast
 import androidx.activity.ComponentActivity
 import androidx.activity.OnBackPressedCallback
 import androidx.activity.result.contract.ActivityResultContracts
+import androidx.core.view.ViewCompat
+import androidx.core.view.WindowInsetsCompat
+import androidx.core.view.WindowInsetsControllerCompat
 import androidx.webkit.WebViewAssetLoader
 import java.io.File
 import java.io.FileOutputStream
+import java.io.IOException
 import java.util.Locale
 import java.util.UUID
 
@@ -64,6 +68,59 @@ class MainActivity : ComponentActivity(), TextToSpeech.OnInitListener {
             callback.onReceiveValue(uris)
         }
 
+    private fun resolveMimeAndEncoding(path: String): Pair<String, String?> {
+        val ext = path.substringAfterLast('.', "").lowercase(Locale.ROOT)
+        return when (ext) {
+            "html", "htm" -> "text/html" to "UTF-8"
+            "js", "mjs" -> "text/javascript" to "UTF-8"
+            "css" -> "text/css" to "UTF-8"
+            "json" -> "application/json" to "UTF-8"
+            "webmanifest" -> "application/manifest+json" to "UTF-8"
+            "svg" -> "image/svg+xml" to "UTF-8"
+            "xml" -> "application/xml" to "UTF-8"
+            "txt" -> "text/plain" to "UTF-8"
+            "png" -> "image/png" to null
+            "jpg", "jpeg" -> "image/jpeg" to null
+            "webp" -> "image/webp" to null
+            "gif" -> "image/gif" to null
+            "ico" -> "image/x-icon" to null
+            "woff2" -> "font/woff2" to null
+            "woff" -> "font/woff" to null
+            "ttf" -> "font/ttf" to null
+            "otf" -> "font/otf" to null
+            "mp3" -> "audio/mpeg" to null
+            "wav" -> "audio/wav" to null
+            "ogg" -> "audio/ogg" to null
+            "mp4" -> "video/mp4" to null
+            "wasm" -> "application/wasm" to null
+            else -> "application/octet-stream" to null
+        }
+    }
+
+    private fun openBundledAsset(rawPath: String): WebResourceResponse? {
+        val clean = rawPath.removePrefix("/").substringBefore('?').substringBefore('#')
+        if (clean.contains("..")) return null
+        val lastSegment = clean.substringAfterLast('/')
+        val isSpaRoute = clean.isEmpty() || !lastSegment.contains('.')
+        val assetPath = if (isSpaRoute) "www/index.html" else "www/$clean"
+
+        return try {
+            val stream = assets.open(assetPath)
+            val (mimeType, encoding) = resolveMimeAndEncoding(assetPath)
+            WebResourceResponse(
+                mimeType,
+                encoding,
+                200,
+                "OK",
+                mapOf("Access-Control-Allow-Origin" to "*"),
+                stream
+            )
+        } catch (_: IOException) {
+            null
+        }
+    }
+
+    @Suppress("DEPRECATION")
     @SuppressLint("SetJavaScriptEnabled")
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
@@ -71,18 +128,14 @@ class MainActivity : ComponentActivity(), TextToSpeech.OnInitListener {
         // Pure obsidian system bars matching studio theme
         window.statusBarColor = Color.parseColor("#07070A")
         window.navigationBarColor = Color.parseColor("#0D0E13")
+        if (BuildConfig.DEBUG) {
+            WebView.setWebContentsDebuggingEnabled(true)
+        }
 
         tts = TextToSpeech(this, this)
 
-        val rawHandler = WebViewAssetLoader.AssetsPathHandler(this)
         val assetLoader = WebViewAssetLoader.Builder()
-            .addPathHandler("/") { path ->
-                val clean = path.removePrefix("/")
-                val lastSegment = clean.substringAfterLast('/')
-                val isSpaRoute = clean.isEmpty() || !lastSegment.contains('.')
-                val target = if (isSpaRoute) "www/index.html" else "www/$clean"
-                rawHandler.handle(target)
-            }
+            .addPathHandler("/") { path -> openBundledAsset(path) }
             .build()
 
         val root = FrameLayout(this).apply {
@@ -91,6 +144,22 @@ class MainActivity : ComponentActivity(), TextToSpeech.OnInitListener {
                 ViewGroup.LayoutParams.MATCH_PARENT,
                 ViewGroup.LayoutParams.MATCH_PARENT
             )
+        }
+
+        // Android 15 (targetSdk 35) edge-to-edge safe insets for notch, status bar, nav bar, and IME keyboard
+        ViewCompat.setOnApplyWindowInsetsListener(root) { view, insets ->
+            val bars = insets.getInsets(
+                WindowInsetsCompat.Type.systemBars() or
+                    WindowInsetsCompat.Type.displayCutout() or
+                    WindowInsetsCompat.Type.ime()
+            )
+            view.setPadding(bars.left, bars.top, bars.right, bars.bottom)
+            WindowInsetsCompat.CONSUMED
+        }
+
+        WindowInsetsControllerCompat(window, root).apply {
+            isAppearanceLightStatusBars = false
+            isAppearanceLightNavigationBars = false
         }
 
         webView = WebView(this).apply {
@@ -148,7 +217,8 @@ class MainActivity : ComponentActivity(), TextToSpeech.OnInitListener {
                         host.endsWith("firebaseapp.com") ||
                         host.endsWith("googleapis.com") ||
                         host.endsWith("google.com") ||
-                        host.endsWith("gstatic.com")
+                        host.endsWith("gstatic.com") ||
+                        host.endsWith("googleusercontent.com")
                     ) {
                         return false
                     }
@@ -192,7 +262,9 @@ class MainActivity : ComponentActivity(), TextToSpeech.OnInitListener {
                     val popupWebView = WebView(this@MainActivity).apply {
                         settings.javaScriptEnabled = true
                         settings.domStorageEnabled = true
+                        settings.javaScriptCanOpenWindowsAutomatically = true
                         settings.userAgentString = settings.userAgentString.replace("; wv", "")
+                        CookieManager.getInstance().setAcceptThirdPartyCookies(this, true)
                         webViewClient = object : WebViewClient() {
                             override fun shouldOverrideUrlLoading(
                                 v: WebView,
@@ -216,6 +288,7 @@ class MainActivity : ComponentActivity(), TextToSpeech.OnInitListener {
 
         root.addView(webView)
         setContentView(root)
+        ViewCompat.requestApplyInsets(root)
 
         onBackPressedDispatcher.addCallback(this, object : OnBackPressedCallback(true) {
             override fun handleOnBackPressed() {
@@ -247,12 +320,23 @@ class MainActivity : ComponentActivity(), TextToSpeech.OnInitListener {
                     Toast.makeText(this@MainActivity, "Voice engine starting...", Toast.LENGTH_SHORT).show()
                     return@runOnUiThread
                 }
-                val locale = Locale.forLanguageTag(bcp47Lang.ifBlank { "bn-BD" })
-                val res = tts?.setLanguage(locale)
+                val requested = bcp47Lang.ifBlank { "bn-BD" }
+                val candidates = if (requested.startsWith("bn", ignoreCase = true)) {
+                    listOf(requested, "bn-BD", "bn-IN", "bn")
+                } else {
+                    listOf(requested)
+                }
+                var res = TextToSpeech.LANG_NOT_SUPPORTED
+                for (tag in candidates.distinct()) {
+                    res = tts?.setLanguage(Locale.forLanguageTag(tag)) ?: TextToSpeech.LANG_NOT_SUPPORTED
+                    if (res != TextToSpeech.LANG_MISSING_DATA && res != TextToSpeech.LANG_NOT_SUPPORTED) {
+                        break
+                    }
+                }
                 if (res == TextToSpeech.LANG_MISSING_DATA || res == TextToSpeech.LANG_NOT_SUPPORTED) {
                     Toast.makeText(
                         this@MainActivity,
-                        "Voice pack ($bcp47Lang) not installed on device.",
+                        "Voice pack ($requested) not installed on device.",
                         Toast.LENGTH_SHORT
                     ).show()
                     return@runOnUiThread
