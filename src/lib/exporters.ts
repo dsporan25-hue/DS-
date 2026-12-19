@@ -18,6 +18,7 @@ import {
   StoryPage,
   getLanguageMeta,
 } from '../types';
+import { parseFormattedSegments, stripFormattingForTxt } from './storyFormat';
 
 const UTF8_BOM = '\uFEFF';
 
@@ -89,7 +90,7 @@ export function exportPageTxt(
     `Page ${pad2(page.pageNumber)}${page.title ? `: ${page.title}` : ''} (${language})`,
     '—'.repeat(40),
     '',
-    text || '(Empty page)',
+    text ? stripFormattingForTxt(text) : '(Empty page)',
     '',
   ]
     .filter((l) => l !== undefined)
@@ -140,7 +141,7 @@ export function exportCollectionTxt(
         const text = getPageTextForLanguage(page, project, language, translations);
         if (!text && language !== project.primaryLanguage) continue;
         lines.push(`--- Page ${pad2(page.pageNumber)}${page.title ? `: ${page.title}` : ''} ---`);
-        lines.push(text || '(Empty page)');
+        lines.push(text ? stripFormattingForTxt(text) : '(Empty page)');
         lines.push('');
       }
     }
@@ -270,11 +271,41 @@ export async function exportProjectDocx(
               spacing: { before: 120, after: 60 },
             })
           );
+          const charNames = characters.map((c) => c.name);
           const paras = (text || '(Empty page)').split(/\n+/);
           for (const para of paras) {
+            const segments = parseFormattedSegments(para, charNames);
+            const runs =
+              segments.length > 0
+                ? segments.map((seg) => {
+                    if (seg.kind === 'badge') {
+                      return new TextRun({
+                        text: `【${seg.text}】`,
+                        bold: true,
+                        color: 'D61F3C',
+                      });
+                    }
+                    if (seg.kind === 'speaker') {
+                      return new TextRun({
+                        text: seg.text,
+                        bold: true,
+                        color: 'D61F3C',
+                      });
+                    }
+                    if (seg.kind === 'bold') {
+                      return new TextRun({
+                        text: seg.text,
+                        bold: true,
+                        color: '111111',
+                      });
+                    }
+                    return new TextRun({ text: seg.text });
+                  })
+                : [new TextRun({ text: para })];
+
             children.push(
               new Paragraph({
-                text: para,
+                children: runs,
                 bidirectional: isRtl,
                 alignment: isRtl ? AlignmentType.RIGHT : AlignmentType.LEFT,
                 spacing: { after: 100 },
@@ -331,9 +362,26 @@ export function exportPrintablePdf(
               .map((page) => {
                 const text = getPageTextForLanguage(page, project, lang, translations);
                 if (!text && lang !== project.primaryLanguage) return '';
+                const charNames = characters.map((c) => c.name);
                 const paragraphs = (text || '(Empty page)')
                   .split(/\n+/)
-                  .map((p) => `<p>${escapeHtml(p)}</p>`)
+                  .map((p) => {
+                    const formatted = parseFormattedSegments(p, charNames)
+                      .map((seg) => {
+                        if (seg.kind === 'badge') {
+                          return `<span class="char-badge">${escapeHtml(seg.text)}</span>`;
+                        }
+                        if (seg.kind === 'speaker') {
+                          return `<strong class="char-speaker">${escapeHtml(seg.text)}</strong>`;
+                        }
+                        if (seg.kind === 'bold') {
+                          return `<strong class="char-bold">${escapeHtml(seg.text)}</strong>`;
+                        }
+                        return escapeHtml(seg.text);
+                      })
+                      .join('');
+                    return `<p>${formatted}</p>`;
+                  })
                   .join('');
                 return `<div class="page-block"><h4>Page ${pad2(page.pageNumber)}${page.title ? ` — ${escapeHtml(page.title)}` : ''}</h4>${paragraphs}</div>`;
               })
@@ -389,6 +437,9 @@ export function exportPrintablePdf(
     h3 { font-size: 17px; margin: 16px 0 8px; color: #222; }
     h4 { font-size: 13px; color: #d61f3c; margin: 14px 0 6px; font-weight: 700; }
     p { margin: 0 0 10px; font-size: 14px; }
+    .char-bold { font-weight: 800; color: #111; }
+    .char-speaker { font-weight: 800; color: #d61f3c; font-size: 15px; }
+    .char-badge { display: inline-block; font-weight: 800; color: #d61f3c; background: #fff0f2; border: 1px solid #f7b8c2; border-radius: 6px; padding: 0 6px; margin-right: 4px; }
     .char-row { margin-bottom: 10px; padding-bottom: 8px; border-bottom: 1px solid #f0f0f0; }
     .char-desc { font-size: 13px; color: #333; margin-top: 2px; }
     .muted { color: #666; }

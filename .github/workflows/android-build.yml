@@ -36,6 +36,7 @@ jobs:
           cp -r dist/. android/app/src/main/assets/www/
           test -f android/app/src/main/assets/www/index.html
           test -d android/app/src/main/assets/www/assets
+          ls android/app/src/main/assets/www/assets/index-*.js >/dev/null
           echo "Bundled web assets count: $(find android/app/src/main/assets/www -type f | wc -l)"
           ls -lh android/app/src/main/assets/www/index.html android/app/src/main/assets/www/assets/
 

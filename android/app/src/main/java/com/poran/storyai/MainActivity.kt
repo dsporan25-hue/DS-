@@ -42,7 +42,6 @@ import androidx.core.content.ContextCompat
 import androidx.core.view.ViewCompat
 import androidx.core.view.WindowInsetsCompat
 import androidx.core.view.WindowInsetsControllerCompat
-import androidx.webkit.WebViewAssetLoader
 import java.io.File
 import java.io.FileOutputStream
 import java.util.Locale
@@ -247,10 +246,6 @@ class MainActivity : ComponentActivity(), TextToSpeech.OnInitListener {
             }
         }
 
-        val assetLoader = WebViewAssetLoader.Builder()
-            .addPathHandler("/") { path -> openBundledAsset(path) }
-            .build()
-
         val root = FrameLayout(this).apply {
             setBackgroundColor(Color.parseColor("#07070A"))
             layoutParams = ViewGroup.LayoutParams(
@@ -322,11 +317,16 @@ class MainActivity : ComponentActivity(), TextToSpeech.OnInitListener {
                         view: WebView,
                         request: WebResourceRequest
                     ): WebResourceResponse? {
-                        val uri = request.url
-                        if (uri.host == "appassets.androidplatform.net") {
-                            return assetLoader.shouldInterceptRequest(uri)
+                        return try {
+                            val uri = request.url
+                            if (uri?.host == "appassets.androidplatform.net") {
+                                openBundledAsset(uri.path ?: "/")
+                            } else {
+                                super.shouldInterceptRequest(view, request)
+                            }
+                        } catch (_: Throwable) {
+                            null
                         }
-                        return super.shouldInterceptRequest(view, request)
                     }
 
                     override fun shouldOverrideUrlLoading(

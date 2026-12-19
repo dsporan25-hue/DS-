@@ -1,20 +1,24 @@
 import React, { useEffect, useRef, useState } from 'react';
 import {
+  Bold,
   ChevronLeft,
   ChevronRight,
   Copy,
   Download,
+  Eye,
   History,
   ImagePlus,
   Languages,
   Loader2,
   Mic,
   MicOff,
+  PenLine,
   Plus,
   Save,
   Share2,
   Sparkles,
   Trash2,
+  Users,
   Volume2,
   Wand2,
   X,
@@ -37,6 +41,13 @@ import { uid } from '../lib/db';
 import { UiStrings } from '../lib/i18n';
 import { LanguageSwitcher } from './LanguageSwitcher';
 import { StudioImage } from './StudioImage';
+import {
+  CharacterInsertStyle,
+  PreviewDesignStyle,
+  autoBoldCharacterNames,
+  formatCharacterInsert,
+  parseFormattedSegments,
+} from '../lib/storyFormat';
 
 interface PageEditorViewProps {
   project: Project | null;
@@ -49,11 +60,13 @@ interface PageEditorViewProps {
   editorFontSize: number;
   autoSave: boolean;
   isOffline: boolean;
+  uiLanguage?: string;
   t: UiStrings;
   onSelectPage: (pageId: string) => void;
   onUpdatePage: (page: StoryPage, createVersionSnapshot?: boolean, note?: string) => void;
   onSaveTranslation: (tr: PageTranslation) => void;
   onAddPage: (seasonId: string, episodeId: string, title: string) => void;
+  onOpenCharacters?: () => void;
   onListenPage: (page: StoryPage, language: string, currentDraftText: string) => void;
   onNotify: (msg: string, tone?: 'info' | 'error' | 'success') => void;
 }
@@ -80,14 +93,18 @@ export const PageEditorView: React.FC<PageEditorViewProps> = ({
   editorFontSize,
   autoSave,
   isOffline,
+  uiLanguage = 'Bengali',
   t,
   onSelectPage,
   onUpdatePage,
   onSaveTranslation,
   onAddPage,
+  onOpenCharacters,
   onListenPage,
   onNotify,
 }) => {
+  const isBn = uiLanguage === 'Bengali';
+  const tr = (en: string, bn: string) => (isBn ? bn : en);
   const projectPages = project ? pages.filter((p) => p.projectId === project.id) : [];
   const currentPage =
     projectPages.find((p) => p.id === activePageId) || projectPages[0] || null;
@@ -135,7 +152,13 @@ export const PageEditorView: React.FC<PageEditorViewProps> = ({
 
   // Manga panel images
   const imageInputRef = useRef<HTMLInputElement>(null);
+  const editorRef = useRef<HTMLTextAreaElement>(null);
   const [lightboxImage, setLightboxImage] = useState<PageImage | null>(null);
+
+  // Character name styling & preview
+  const [insertStyle, setInsertStyle] = useState<CharacterInsertStyle>('dialogue');
+  const [editorMode, setEditorMode] = useState<'write' | 'preview'>('write');
+  const [previewDesign, setPreviewDesign] = useState<PreviewDesignStyle>('manga');
 
   // Reset language to primary only when switching project
   useEffect(() => {
@@ -438,8 +461,97 @@ export const PageEditorView: React.FC<PageEditorViewProps> = ({
     setDrawerTab('images');
   };
 
+  const insertTextAtCursor = (snippet: string, ensureNewLineBefore = false) => {
+    const el = editorRef.current;
+    if (!el || editorMode === 'preview') {
+      setEditorMode('write');
+      setContentDraft((prev) => {
+        const prefix = ensureNewLineBefore && prev.trim() && !prev.endsWith('\n') ? '\n\n' : '';
+        return `${prev}${prefix}${snippet}`;
+      });
+      setDirty(true);
+      return;
+    }
+
+    const start = el.selectionStart ?? contentDraft.length;
+    const end = el.selectionEnd ?? contentDraft.length;
+    const before = contentDraft.slice(0, start);
+    const after = contentDraft.slice(end);
+    const needBreak =
+      ensureNewLineBefore && before.length > 0 && !before.endsWith('\n');
+    const insertion = `${needBreak ? '\n' : ''}${snippet}`;
+    const nextValue = `${before}${insertion}${after}`;
+    setContentDraft(nextValue);
+    setDirty(true);
+
+    requestAnimationFrame(() => {
+      el.focus();
+      const cursor = before.length + insertion.length;
+      el.setSelectionRange(cursor, cursor);
+    });
+  };
+
+  const handleInsertCharacter = (char: Character) => {
+    const snippet = formatCharacterInsert(char.name, insertStyle);
+    insertTextAtCursor(snippet, insertStyle === 'dialogue');
+    onNotify(
+      tr(`Inserted bold name: ${char.name}`, `মোটা নাম বসানো হয়েছে: ${char.name}`),
+      'success'
+    );
+  };
+
+  const handleBoldSelection = () => {
+    const el = editorRef.current;
+    if (!el) return;
+    if (editorMode === 'preview') setEditorMode('write');
+    const start = el.selectionStart ?? 0;
+    const end = el.selectionEnd ?? 0;
+    const selected = contentDraft.slice(start, end);
+    const wrapped = selected ? `**${selected.replace(/^\*\*|\*\*$/g, '')}**` : `**${tr('Name', 'নাম')}**`;
+    const nextValue = `${contentDraft.slice(0, start)}${wrapped}${contentDraft.slice(end)}`;
+    setContentDraft(nextValue);
+    setDirty(true);
+    requestAnimationFrame(() => {
+      el.focus();
+      if (selected) {
+        const pos = start + wrapped.length;
+        el.setSelectionRange(pos, pos);
+      } else {
+        el.setSelectionRange(start + 2, start + wrapped.length - 2);
+      }
+    });
+  };
+
+  const handleAutoBoldCharacters = () => {
+    if (!projChars.length) {
+      onNotify(
+        tr('Add characters first in the Characters tab.', 'আগে চরিত্রসমূহ মেনু থেকে ক্যারেক্টার তৈরি করুন।'),
+        'info'
+      );
+      return;
+    }
+    const updated = autoBoldCharacterNames(
+      contentDraft,
+      projChars.map((c) => c.name)
+    );
+    if (updated === contentDraft) {
+      onNotify(
+        tr('All character names are already styled or not found yet.', 'সব ক্যারেক্টারের নাম আগেই মোটা করা আছে বা লেখায় পাওয়া যায়নি।'),
+        'info'
+      );
+      return;
+    }
+    setContentDraft(updated);
+    setDirty(true);
+    onNotify(
+      tr('Bolded all character names in this page!', 'এই পৃষ্ঠার সব ক্যারেক্টারের নাম মোটা করা হয়েছে!'),
+      'success'
+    );
+  };
+
   const words = countWords(contentDraft);
   const chars = contentDraft.length;
+  const charNamesList = projChars.map((c) => c.name);
 
   return (
     <div className="mx-auto max-w-[1400px] space-y-4 pb-10">
@@ -670,21 +782,245 @@ export const PageEditorView: React.FC<PageEditorViewProps> = ({
             </div>
           )}
 
-          <textarea
-            dir={activeLangMeta.dir}
-            value={contentDraft}
-            onChange={(e) => {
-              setContentDraft(e.target.value);
-              setDirty(true);
-            }}
-            style={{ fontSize: `${editorFontSize}px` }}
-            placeholder={
-              isOriginalLang
-                ? `Write in ${origLangMeta.nativeName} (${project.primaryLanguage})...`
-                : `Write or translate into ${activeLangMeta.nativeName} (${activeLangMeta.name})...`
-            }
-            className="font-story min-h-[470px] w-full flex-1 resize-y bg-transparent p-6 sm:p-8 leading-[1.9] text-neutral-900 outline-none placeholder:text-neutral-400 dark:text-[#F4F5F8]"
-          />
+          {/* Character Quick-Insert & Bold Styling Toolbar */}
+          <div className="border-b border-neutral-200 bg-neutral-50/90 px-4 py-2.5 space-y-2.5 dark:border-[#252734] dark:bg-[#0D0E13]">
+            <div className="flex flex-wrap items-center justify-between gap-2">
+              <div className="flex flex-wrap items-center gap-1.5">
+                <button
+                  type="button"
+                  onClick={() => setEditorMode('write')}
+                  className={`font-story inline-flex min-h-[32px] items-center gap-1.5 rounded-lg px-2.5 text-xs font-semibold transition-colors cursor-pointer ${
+                    editorMode === 'write'
+                      ? 'bg-[#FF2D46] text-white'
+                      : 'border border-neutral-200 bg-white text-neutral-700 hover:border-[#FF2D46] dark:border-[#252734] dark:bg-[#13141B] dark:text-neutral-300'
+                  }`}
+                >
+                  <PenLine className="h-3.5 w-3.5" />
+                  {tr('Write', 'লিখুন')}
+                </button>
+                <button
+                  type="button"
+                  onClick={() => setEditorMode('preview')}
+                  className={`font-story inline-flex min-h-[32px] items-center gap-1.5 rounded-lg px-2.5 text-xs font-semibold transition-colors cursor-pointer ${
+                    editorMode === 'preview'
+                      ? 'bg-[#FF2D46] text-white'
+                      : 'border border-neutral-200 bg-white text-neutral-700 hover:border-[#FF2D46] dark:border-[#252734] dark:bg-[#13141B] dark:text-neutral-300'
+                  }`}
+                >
+                  <Eye className="h-3.5 w-3.5" />
+                  {tr('Styled View', 'ডিজাইন প্রিভিউ')}
+                </button>
+
+                <button
+                  type="button"
+                  onClick={handleBoldSelection}
+                  title={tr('Make selected text bold', 'সিলেক্ট করা লেখা মোটা করুন')}
+                  className="inline-flex min-h-[32px] items-center gap-1 rounded-lg border border-neutral-200 bg-white px-2.5 text-xs font-bold text-neutral-800 hover:border-[#FF2D46] hover:text-[#FF2D46] dark:border-[#252734] dark:bg-[#13141B] dark:text-white cursor-pointer"
+                >
+                  <Bold className="h-3.5 w-3.5" />
+                  <span className="font-story">{tr('Bold', 'মোটা')}</span>
+                </button>
+
+                {projChars.length > 0 && (
+                  <button
+                    type="button"
+                    onClick={handleAutoBoldCharacters}
+                    className="font-story inline-flex min-h-[32px] items-center gap-1 rounded-lg border border-[#FF2D46]/40 bg-[#FF2D46]/10 px-2.5 text-xs font-semibold text-[#FF2D46] hover:bg-[#FF2D46] hover:text-white transition-colors cursor-pointer"
+                  >
+                    <Sparkles className="h-3 w-3" />
+                    {tr('Auto-Bold Names', 'সব নাম মোটা')}
+                  </button>
+                )}
+              </div>
+
+              {editorMode === 'write' ? (
+                <div className="flex items-center gap-1 rounded-lg border border-neutral-200 bg-white p-0.5 dark:border-[#252734] dark:bg-[#13141B]">
+                  {(
+                    [
+                      { id: 'bold', label: tr('Bold', 'মোটা') },
+                      { id: 'dialogue', label: tr('Name:', 'নাম:') },
+                      { id: 'badge', label: tr('【Box】', '【বক্স】') },
+                    ] as const
+                  ).map((st) => (
+                    <button
+                      key={st.id}
+                      type="button"
+                      onClick={() => setInsertStyle(st.id)}
+                      className={`font-story rounded-md px-2 py-1 text-[11px] font-semibold transition-colors cursor-pointer ${
+                        insertStyle === st.id
+                          ? 'bg-[#FF2D46] text-white'
+                          : 'text-neutral-500 hover:text-neutral-900 dark:text-neutral-400 dark:hover:text-white'
+                      }`}
+                    >
+                      {st.label}
+                    </button>
+                  ))}
+                </div>
+              ) : (
+                <div className="flex items-center gap-1 rounded-lg border border-neutral-200 bg-white p-0.5 dark:border-[#252734] dark:bg-[#13141B]">
+                  {(
+                    [
+                      { id: 'classic', label: tr('Classic', 'ক্লাসিক') },
+                      { id: 'manga', label: tr('Manga', 'মাঙ্গা') },
+                      { id: 'glow', label: tr('Card', 'কার্ড') },
+                    ] as const
+                  ).map((ds) => (
+                    <button
+                      key={ds.id}
+                      type="button"
+                      onClick={() => setPreviewDesign(ds.id)}
+                      className={`font-story rounded-md px-2 py-1 text-[11px] font-semibold transition-colors cursor-pointer ${
+                        previewDesign === ds.id
+                          ? 'bg-[#FF2D46] text-white'
+                          : 'text-neutral-500 hover:text-neutral-900 dark:text-neutral-400 dark:hover:text-white'
+                      }`}
+                    >
+                      {ds.label}
+                    </button>
+                  ))}
+                </div>
+              )}
+            </div>
+
+            {/* Tappable Character Name Chips */}
+            <div className="flex items-center gap-2 overflow-x-auto pb-0.5">
+              <span className="font-story inline-flex items-center gap-1 text-[11px] font-semibold text-neutral-500 dark:text-neutral-400 shrink-0">
+                <Users className="h-3.5 w-3.5 text-[#FF2D46]" />
+                {tr('Characters:', 'ক্যারেক্টার:')}
+              </span>
+
+              {projChars.length === 0 ? (
+                <button
+                  type="button"
+                  onClick={() => onOpenCharacters?.()}
+                  className="font-story inline-flex min-h-[30px] items-center gap-1 rounded-lg border border-dashed border-[#FF2D46]/50 bg-[#FF2D46]/8 px-2.5 text-[11px] font-semibold text-[#FF2D46] hover:bg-[#FF2D46]/15 cursor-pointer shrink-0"
+                >
+                  <Plus className="h-3 w-3" />
+                  {tr('Add characters to insert bold names', 'মোটা নাম বসাতে আগে ক্যারেক্টার যোগ করুন')}
+                </button>
+              ) : (
+                projChars.map((ch) => (
+                  <button
+                    key={ch.id}
+                    type="button"
+                    onClick={() => handleInsertCharacter(ch)}
+                    title={tr(`Insert bold name: ${ch.name}`, `মোটা নাম বসান: ${ch.name}`)}
+                    className="font-story inline-flex min-h-[32px] items-center gap-1.5 rounded-lg border border-neutral-200 bg-white pl-1 pr-2.5 py-0.5 text-xs font-extrabold text-neutral-900 hover:border-[#FF2D46] hover:text-[#FF2D46] active:scale-95 transition-all dark:border-[#252734] dark:bg-[#13141B] dark:text-white shrink-0 cursor-pointer"
+                  >
+                    {ch.image ? (
+                      <img
+                        src={ch.image}
+                        alt={ch.name}
+                        className="h-5 w-5 rounded-md object-cover shrink-0"
+                      />
+                    ) : (
+                      <span className="flex h-5 w-5 items-center justify-center rounded-md bg-[#FF2D46]/15 text-[10px] font-bold text-[#FF2D46] shrink-0">
+                        {ch.name.trim()[0] || '?'}
+                      </span>
+                    )}
+                    <span className="font-extrabold tracking-tight">{ch.name}</span>
+                  </button>
+                ))
+              )}
+            </div>
+          </div>
+
+          {editorMode === 'write' ? (
+            <textarea
+              ref={editorRef}
+              dir={activeLangMeta.dir}
+              value={contentDraft}
+              onChange={(e) => {
+                setContentDraft(e.target.value);
+                setDirty(true);
+              }}
+              style={{ fontSize: `${editorFontSize}px` }}
+              placeholder={
+                isOriginalLang
+                  ? tr(
+                      `Write in ${origLangMeta.nativeName}... Tap a character above to insert a bold styled name.`,
+                      `${origLangMeta.nativeName}-এ লিখুন... উপরের ক্যারেক্টার ট্যাপ করলেই মোটা ও ডিজাইন করা নাম বসে যাবে।`
+                    )
+                  : `Write or translate into ${activeLangMeta.nativeName} (${activeLangMeta.name})...`
+              }
+              className="font-story min-h-[470px] w-full flex-1 resize-y bg-transparent p-6 sm:p-8 leading-[1.9] text-neutral-900 outline-none placeholder:text-neutral-400 dark:text-[#F4F5F8]"
+            />
+          ) : (
+            <div
+              dir={activeLangMeta.dir}
+              style={{ fontSize: `${editorFontSize}px` }}
+              className="font-story min-h-[470px] flex-1 space-y-4 p-6 sm:p-8 leading-[1.95] text-neutral-900 dark:text-[#F4F5F8]"
+            >
+              {!contentDraft.trim() ? (
+                <p className="text-sm text-neutral-400">
+                  {tr('Nothing to preview yet. Write your story first.', 'প্রিভিউ দেখার জন্য আগে কিছু লিখুন।')}
+                </p>
+              ) : (
+                contentDraft.split(/\n+/).map((para, pIdx) => {
+                  const segments = parseFormattedSegments(para, charNamesList);
+                  const startsWithSpeaker =
+                    segments.length > 0 &&
+                    (segments[0].kind === 'speaker' || segments[0].kind === 'badge');
+                  return (
+                    <div
+                      key={pIdx}
+                      className={
+                        previewDesign === 'glow' && startsWithSpeaker
+                          ? 'rounded-2xl border border-[#FF2D46]/25 bg-[#FF2D46]/6 px-4 py-3'
+                          : previewDesign === 'manga' && startsWithSpeaker
+                          ? 'border-l-4 border-[#FF2D46] pl-4 py-1'
+                          : ''
+                      }
+                    >
+                      {segments.map((seg, sIdx) => {
+                        if (seg.kind === 'badge') {
+                          return (
+                            <span
+                              key={sIdx}
+                              className="mr-2 inline-flex items-center rounded-md border border-[#FF2D46]/40 bg-[#FF2D46]/15 px-2.5 py-0.5 text-[0.95em] font-extrabold tracking-wide text-[#FF2D46]"
+                            >
+                              {seg.text}
+                            </span>
+                          );
+                        }
+                        if (seg.kind === 'speaker') {
+                          return (
+                            <strong
+                              key={sIdx}
+                              className={
+                                previewDesign === 'manga'
+                                  ? 'mr-2 inline-block rounded bg-[#FF2D46] px-2 py-0.5 text-[0.92em] font-extrabold text-white tracking-wide'
+                                  : previewDesign === 'glow'
+                                  ? 'mr-2 font-extrabold text-[1.06em] text-[#FF2D46]'
+                                  : 'mr-1.5 font-extrabold text-[1.05em] text-neutral-950 underline decoration-[#FF2D46]/60 decoration-2 underline-offset-4 dark:text-white'
+                              }
+                            >
+                              {seg.text}
+                            </strong>
+                          );
+                        }
+                        if (seg.kind === 'bold') {
+                          return (
+                            <strong
+                              key={sIdx}
+                              className={
+                                previewDesign === 'classic'
+                                  ? 'font-extrabold text-[1.03em] text-neutral-950 dark:text-white'
+                                  : 'font-extrabold text-[1.04em] text-[#D61F3C] dark:text-[#FF5C72]'
+                              }
+                            >
+                              {seg.text}
+                            </strong>
+                          );
+                        }
+                        return <span key={sIdx}>{seg.text}</span>;
+                      })}
+                    </div>
+                  );
+                })
+              )}
+            </div>
+          )}
 
           <div className="flex flex-wrap items-center justify-between gap-2 border-t border-neutral-200 px-6 py-3 text-xs tabular-nums text-neutral-500 dark:border-[#252734] dark:text-neutral-400">
             <div className="flex items-center gap-3 font-mono">

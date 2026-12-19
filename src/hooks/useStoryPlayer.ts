@@ -8,6 +8,7 @@ import {
 } from '../types';
 import { callAiTts } from '../lib/api';
 import { getPageTextForLanguage } from '../lib/exporters';
+import { stripFormattingForSpeech } from '../lib/storyFormat';
 
 export interface ActiveTrack {
   projectId: string;
@@ -154,11 +155,12 @@ export function useStoryPlayer({
       if (!proj) return;
 
       const language = opts?.language || proj.primaryLanguage;
-      const text = (
+      const rawText = (
         opts?.overrideText !== undefined
           ? opts.overrideText
           : getPageTextForLanguage(page, proj, language, translations)
       ).trim();
+      const text = stripFormattingForSpeech(rawText);
 
       if (!text) {
         onNotify(

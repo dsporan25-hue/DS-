@@ -866,11 +866,13 @@ export default function App() {
                 editorFontSize={data.settings.editorFontSize}
                 autoSave={data.settings.autoSave}
                 isOffline={isOffline}
+                uiLanguage={uiLang}
                 t={t}
                 onSelectPage={setActivePageId}
                 onUpdatePage={handleUpdatePage}
                 onSaveTranslation={handleSaveTranslation}
                 onAddPage={handleAddPage}
+                onOpenCharacters={() => setActiveView('characters')}
                 onListenPage={(page, language, currentDraftText) =>
                   storyPlayer.playPage(page, {
                     language,
