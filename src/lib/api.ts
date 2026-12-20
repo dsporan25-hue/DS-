@@ -17,10 +17,28 @@ export interface AiHealth {
   transcribeModel: string;
 }
 
+async function readJsonSafe(res: Response): Promise<Record<string, unknown>> {
+  const raw = await res.text();
+  if (!raw) return {};
+  try {
+    return JSON.parse(raw) as Record<string, unknown>;
+  } catch {
+    return {
+      error: res.ok
+        ? 'Unexpected non-JSON response from server.'
+        : 'Server API is unavailable in offline/APK mode.',
+    };
+  }
+}
+
 export async function fetchAiHealth(): Promise<AiHealth> {
   const res = await fetch('/api/health');
   if (!res.ok) throw new Error('Unable to reach server health endpoint');
-  return res.json();
+  const data = await readJsonSafe(res);
+  if (typeof data.ok !== 'boolean') {
+    throw new Error('Invalid server health payload');
+  }
+  return data as unknown as AiHealth;
 }
 
 export async function callAiWriter(payload: {
@@ -57,9 +75,9 @@ export async function callAiWriter(payload: {
       })),
     }),
   });
-  const data = await res.json();
-  if (!res.ok) throw new Error(data.error || 'AI writing request failed');
-  return data.result as string;
+  const data = await readJsonSafe(res);
+  if (!res.ok) throw new Error(String(data.error || 'AI writing request failed'));
+  return String(data.result || '');
 }
 
 export async function callAiTranslate(payload: {
@@ -81,9 +99,9 @@ export async function callAiTranslate(payload: {
       })),
     }),
   });
-  const data = await res.json();
-  if (!res.ok) throw new Error(data.error || 'Translation request failed');
-  return data.translatedText as string;
+  const data = await readJsonSafe(res);
+  if (!res.ok) throw new Error(String(data.error || 'Translation request failed'));
+  return String(data.translatedText || '');
 }
 
 export async function callAiTts(payload: {
@@ -97,9 +115,14 @@ export async function callAiTts(payload: {
     headers: { 'Content-Type': 'application/json' },
     body: JSON.stringify(payload),
   });
-  const data = await res.json();
-  if (!res.ok) throw new Error(data.error || 'AI voice generation failed');
-  return data;
+  const data = await readJsonSafe(res);
+  if (!res.ok) throw new Error(String(data.error || 'AI voice generation failed'));
+  return data as unknown as {
+    audioBase64: string;
+    mimeType: string;
+    voice: string;
+    languageCode: string;
+  };
 }
 
 export async function callAiTranscribe(payload: {
@@ -112,7 +135,7 @@ export async function callAiTranscribe(payload: {
     headers: { 'Content-Type': 'application/json' },
     body: JSON.stringify(payload),
   });
-  const data = await res.json();
-  if (!res.ok) throw new Error(data.error || 'Audio transcription failed');
-  return data.transcript as string;
+  const data = await readJsonSafe(res);
+  if (!res.ok) throw new Error(String(data.error || 'Audio transcription failed'));
+  return String(data.transcript || '');
 }

@@ -836,6 +836,23 @@ Includes Gradle Kotlin DSL, Compose Material 3 theme, Room entity starter schema
 }
 
 export async function shareText(title: string, text: string): Promise<'shared' | 'copied'> {
+  const bridge = (
+    window as unknown as {
+      AndroidBridge?: {
+        shareText?: (title: string, body: string) => void;
+      };
+    }
+  ).AndroidBridge;
+
+  if (bridge?.shareText) {
+    try {
+      bridge.shareText(title, text);
+      return 'shared';
+    } catch {
+      // Fall through to browser share / clipboard
+    }
+  }
+
   if (typeof navigator !== 'undefined' && navigator.share) {
     try {
       await navigator.share({ title, text });
@@ -844,6 +861,18 @@ export async function shareText(title: string, text: string): Promise<'shared' |
       // Fall back to clipboard if user cancels or platform blocks share
     }
   }
-  await navigator.clipboard.writeText(text);
-  return 'copied';
+  try {
+    await navigator.clipboard.writeText(text);
+    return 'copied';
+  } catch {
+    const area = document.createElement('textarea');
+    area.value = text;
+    area.style.position = 'fixed';
+    area.style.opacity = '0';
+    document.body.appendChild(area);
+    area.select();
+    document.execCommand('copy');
+    document.body.removeChild(area);
+    return 'copied';
+  }
 }

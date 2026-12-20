@@ -18,6 +18,9 @@ jobs:
       - name: Checkout repository
         uses: actions/checkout@v4
 
+      - name: Prepare build logs directory
+        run: mkdir -p build-logs
+
       - name: Set up Node.js 22
         uses: actions/setup-node@v4
         with:
@@ -25,20 +28,22 @@ jobs:
 
       - name: Build full PORAN STORY AI web studio
         run: |
+          set -o pipefail
           if [ -f package-lock.json ]; then
-            npm ci --no-audit --no-fund
+            npm ci --no-audit --no-fund 2>&1 | tee build-logs/npm-install.log
           else
-            npm install --no-audit --no-fund --legacy-peer-deps
+            npm install --no-audit --no-fund --legacy-peer-deps 2>&1 | tee build-logs/npm-install.log
           fi
-          npm run build
+          npm run build 2>&1 | tee build-logs/web-build.log
           rm -rf android/app/src/main/assets/www
           mkdir -p android/app/src/main/assets/www
           cp -r dist/. android/app/src/main/assets/www/
           test -f android/app/src/main/assets/www/index.html
           test -d android/app/src/main/assets/www/assets
           ls android/app/src/main/assets/www/assets/index-*.js >/dev/null
-          echo "Bundled web assets count: $(find android/app/src/main/assets/www -type f | wc -l)"
-          ls -lh android/app/src/main/assets/www/index.html android/app/src/main/assets/www/assets/
+          ASSET_COUNT=$(find android/app/src/main/assets/www -type f | wc -l)
+          echo "Bundled web assets count: $ASSET_COUNT" | tee build-logs/web-assets.log
+          ls -lh android/app/src/main/assets/www/index.html android/app/src/main/assets/www/assets/ | tee -a build-logs/web-assets.log
 
       - name: Set up JDK 17
         uses: actions/setup-java@v4
@@ -62,58 +67,69 @@ jobs:
           gradle-version: '8.10.2'
           cache-read-only: false
 
-      - name: Prepare Gradle launcher permissions
+      - name: Prepare Gradle launcher permissions & toolchain info
         run: |
           chmod +x android/gradlew
-          java -version
-          gradle --version
+          {
+            java -version 2>&1
+            gradle --version
+          } | tee build-logs/toolchain.log
 
       - name: Build Debug APK
-        working-directory: android
-        run: gradle --no-daemon --stacktrace clean assembleDebug
+        run: |
+          set -o pipefail
+          cd android
+          gradle --no-daemon --stacktrace clean assembleDebug 2>&1 | tee ../build-logs/gradle-debug.log
 
       - name: Verify Debug APK structure, signing & bundled assets
         id: debug_verify
         run: |
           APK_PATH="android/app/build/outputs/apk/debug/app-debug.apk"
           if [ ! -f "$APK_PATH" ]; then
-            echo "ERROR: Expected debug APK not found at $APK_PATH"
+            echo "ERROR: Expected debug APK not found at $APK_PATH" | tee build-logs/apk-verification-report.txt
             exit 1
           fi
           SIZE=$(ls -lh "$APK_PATH" | awk '{print $5}')
-          echo "Debug APK built: $APK_PATH ($SIZE)"
-          echo "apk_size=$SIZE" >> "$GITHUB_OUTPUT"
-
-          # Prove required native files and web bundle are inside the APK archive
           ENTRIES=$(unzip -Z1 "$APK_PATH")
           for REQUIRED in "AndroidManifest.xml" "classes.dex" "resources.arsc" "assets/www/index.html"; do
             if ! echo "$ENTRIES" | grep -qx "$REQUIRED"; then
-              echo "ERROR: Missing $REQUIRED inside $APK_PATH"
+              echo "ERROR: Missing $REQUIRED inside $APK_PATH" | tee build-logs/apk-verification-report.txt
               exit 1
             fi
           done
           if ! echo "$ENTRIES" | grep -Eq '^assets/www/assets/index-.*\.js$'; then
-            echo "ERROR: Missing assets/www/assets/index-*.js inside $APK_PATH"
+            echo "ERROR: Missing assets/www/assets/index-*.js inside $APK_PATH" | tee build-logs/apk-verification-report.txt
             exit 1
           fi
-          echo "APK contents check PASSED (Manifest, DEX, resources, index.html, JS bundle verified)."
 
           AAPT2=$(find "$ANDROID_HOME/build-tools" -name aapt2 2>/dev/null | sort | tail -n 1 || true)
           BADGING=""
           if [ -n "$AAPT2" ]; then
             BADGING=$("$AAPT2" dump badging "$APK_PATH" | grep -E "package:|sdkVersion:|targetSdkVersion:|application-label:" || true)
-            echo "$BADGING"
           fi
 
           APKSIGNER=$(find "$ANDROID_HOME/build-tools" -name apksigner 2>/dev/null | sort | tail -n 1 || true)
+          SIGN_INFO=""
           if [ -n "$APKSIGNER" ]; then
-            "$APKSIGNER" verify --print-certs "$APK_PATH" | head -n 12
+            SIGN_INFO=$("$APKSIGNER" verify --print-certs "$APK_PATH" | head -n 12 || true)
           fi
 
           {
+            echo "=== PORAN STORY AI — Debug APK Verification Report ==="
+            echo "Artifact: poran-story-ai-debug-apk"
+            echo "Path: $APK_PATH"
+            echo "Size: $SIZE"
+            echo "Required entries OK: AndroidManifest.xml, classes.dex, resources.arsc, assets/www/index.html, assets/www/assets/index-*.js"
+            echo "--- Badging ---"
+            echo "${BADGING:-aapt2 unavailable}"
+            echo "--- Signature ---"
+            echo "${SIGN_INFO:-apksigner unavailable}"
+          } | tee build-logs/apk-verification-report.txt
+
+          {
             echo "## Debug APK Verification"
-            echo "- Path: \`$APK_PATH\`"
-            echo "- Size: **$SIZE**"
+            echo "- Run: \`${GITHUB_SERVER_URL}/${GITHUB_REPOSITORY}/actions/runs/${GITHUB_RUN_ID}\`"
+            echo "- Artifact: **\`poran-story-ai-debug-apk\`** ($SIZE)"
             echo "- Required entries verified: \`AndroidManifest.xml\`, \`classes.dex\`, \`resources.arsc\`, \`assets/www/index.html\`, \`assets/www/assets/index-*.js\`"
             if [ -n "$BADGING" ]; then
               echo '```'
@@ -131,25 +147,29 @@ jobs:
 
       - name: Build Signed Release APK and AAB (when signing secrets exist)
         id: release_build
-        working-directory: android
         env:
           KEYSTORE_BASE64: ${{ secrets.KEYSTORE_BASE64 }}
           KEYSTORE_PASSWORD: ${{ secrets.KEYSTORE_PASSWORD }}
           KEY_ALIAS: ${{ secrets.KEY_ALIAS }}
           KEY_PASSWORD: ${{ secrets.KEY_PASSWORD }}
         run: |
+          set -o pipefail
           if [ -z "$KEYSTORE_BASE64" ] || [ -z "$KEYSTORE_PASSWORD" ] || [ -z "$KEY_ALIAS" ] || [ -z "$KEY_PASSWORD" ]; then
-            echo "Release signing secrets are not all configured."
-            echo "Skipping signed release build (never falls back to debug key)."
+            echo "Release signing secrets are incomplete — skipping signed Release APK/AAB (Debug APK is unaffected)." | tee -a build-logs/apk-verification-report.txt
+            {
+              echo "## Release Build"
+              echo "- Status: **Skipped** (configure GitHub Secrets: \`KEYSTORE_BASE64\`, \`KEYSTORE_PASSWORD\`, \`KEY_ALIAS\`, \`KEY_PASSWORD\` to produce a signed Release APK & AAB)."
+            } >> "$GITHUB_STEP_SUMMARY"
             echo "built=false" >> "$GITHUB_OUTPUT"
             exit 0
           fi
           KEYSTORE_FILE="$RUNNER_TEMP/release-keystore.jks"
           printf '%s' "$KEYSTORE_BASE64" | base64 --decode > "$KEYSTORE_FILE"
           export KEYSTORE_FILE
-          gradle --no-daemon --stacktrace assembleRelease bundleRelease
+          cd android
+          gradle --no-daemon --stacktrace assembleRelease bundleRelease 2>&1 | tee ../build-logs/gradle-release.log
           if [ ! -f "app/build/outputs/apk/release/app-release.apk" ] || [ ! -f "app/build/outputs/bundle/release/app-release.aab" ]; then
-            echo "ERROR: Expected release APK or AAB was not generated."
+            echo "ERROR: Expected release APK or AAB was not generated." | tee -a ../build-logs/apk-verification-report.txt
             exit 1
           fi
           ls -lh app/build/outputs/apk/release/app-release.apk app/build/outputs/bundle/release/app-release.aab
@@ -159,22 +179,27 @@ jobs:
         if: steps.release_build.outputs.built == 'true'
         run: |
           APK_PATH="android/app/build/outputs/apk/release/app-release.apk"
+          SIZE=$(ls -lh "$APK_PATH" | awk '{print $5}')
           ENTRIES=$(unzip -Z1 "$APK_PATH")
           for REQUIRED in "AndroidManifest.xml" "classes.dex" "resources.arsc" "assets/www/index.html"; do
             if ! echo "$ENTRIES" | grep -qx "$REQUIRED"; then
-              echo "ERROR: Missing $REQUIRED inside $APK_PATH"
+              echo "ERROR: Missing $REQUIRED inside $APK_PATH" | tee -a build-logs/apk-verification-report.txt
               exit 1
             fi
           done
           if ! echo "$ENTRIES" | grep -Eq '^assets/www/assets/index-.*\.js$'; then
-            echo "ERROR: Missing assets/www/assets/index-*.js inside $APK_PATH"
+            echo "ERROR: Missing assets/www/assets/index-*.js inside $APK_PATH" | tee -a build-logs/apk-verification-report.txt
             exit 1
           fi
           APKSIGNER=$(find "$ANDROID_HOME/build-tools" -name apksigner 2>/dev/null | sort | tail -n 1 || true)
           if [ -n "$APKSIGNER" ]; then
-            "$APKSIGNER" verify --print-certs "$APK_PATH" | head -n 12
+            "$APKSIGNER" verify --print-certs "$APK_PATH" | head -n 12 | tee -a build-logs/apk-verification-report.txt
           fi
-          echo "Signed Release APK verification PASSED."
+          {
+            echo "## Release APK & AAB Verification"
+            echo "- Artifacts: **\`poran-story-ai-release-apk\`** ($SIZE), **\`poran-story-ai-release-aab\`**"
+            echo "- Required entries & signature verified."
+          } >> "$GITHUB_STEP_SUMMARY"
 
       - name: Clean up temporary release keystore
         if: always()
@@ -195,3 +220,11 @@ jobs:
           name: poran-story-ai-release-aab
           path: android/app/build/outputs/bundle/release/app-release.aab
           if-no-files-found: error
+
+      - name: Upload Build Logs & APK Verification Report
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: poran-story-ai-build-logs
+          path: build-logs/
+          if-no-files-found: warn

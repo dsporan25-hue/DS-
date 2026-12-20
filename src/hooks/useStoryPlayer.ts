@@ -72,11 +72,19 @@ export function useStoryPlayer({
       audioRef.current.currentTime = 0;
       audioRef.current = null;
     }
-    if (typeof window !== 'undefined' && 'speechSynthesis' in window) {
-      window.speechSynthesis.cancel();
+    try {
+      if (typeof window !== 'undefined' && 'speechSynthesis' in window) {
+        window.speechSynthesis.cancel();
+      }
+    } catch {
+      // Restricted OEM WebView speechSynthesis guard
     }
-    const bridge = (window as unknown as { AndroidBridge?: { stopSpeak?: () => void } }).AndroidBridge;
-    bridge?.stopSpeak?.();
+    try {
+      const bridge = (window as unknown as { AndroidBridge?: { stopSpeak?: () => void } }).AndroidBridge;
+      bridge?.stopSpeak?.();
+    } catch {
+      // Ignore bridge error
+    }
   }, []);
 
   const stop = useCallback(() => {
@@ -111,31 +119,38 @@ export function useStoryPlayer({
         setIsLoading(false);
         return;
       }
-      window.speechSynthesis.cancel();
+      try {
+        window.speechSynthesis.cancel();
 
-      const voices = window.speechSynthesis.getVoices();
-      const matched = voices.find((v) =>
-        v.lang.toLowerCase().startsWith(meta.code.split('-')[0].toLowerCase())
-      );
+        const voices = window.speechSynthesis.getVoices();
+        const matched = voices.find((v) =>
+          v.lang.toLowerCase().startsWith(meta.code.split('-')[0].toLowerCase())
+        );
 
-      const utter = new SpeechSynthesisUtterance(text);
-      utter.lang = meta.bcp47;
-      utter.rate = speedRef.current;
-      if (matched) utter.voice = matched;
+        const utter = new SpeechSynthesisUtterance(text);
+        utter.lang = meta.bcp47;
+        utter.rate = speedRef.current;
+        if (matched) utter.voice = matched;
 
-      utter.onend = () => {
-        onComplete();
-      };
-      utter.onerror = () => {
+        utter.onend = () => {
+          onComplete();
+        };
+        utter.onerror = () => {
+          setIsPlaying(false);
+          setIsPaused(false);
+          setIsLoading(false);
+        };
+
+        window.speechSynthesis.speak(utter);
+        setIsPlaying(true);
+        setIsPaused(false);
+        setIsLoading(false);
+      } catch {
+        onNotify('এই ডিভাইসে ভয়েস চালু করা যায়নি। / Unable to start device voice.', 'error');
         setIsPlaying(false);
         setIsPaused(false);
         setIsLoading(false);
-      };
-
-      window.speechSynthesis.speak(utter);
-      setIsPlaying(true);
-      setIsPaused(false);
-      setIsLoading(false);
+      }
     },
     [onNotify]
   );
@@ -332,7 +347,10 @@ export function useStoryPlayer({
     if (!track) return;
     if (audioRef.current) {
       if (isPaused) {
-        audioRef.current.play();
+        audioRef.current.play().catch(() => {
+          setIsPaused(true);
+          setIsPlaying(false);
+        });
         setIsPaused(false);
         setIsPlaying(true);
       } else {
@@ -342,16 +360,21 @@ export function useStoryPlayer({
       }
       return;
     }
-    if (typeof window !== 'undefined' && 'speechSynthesis' in window) {
-      if (isPaused) {
-        window.speechSynthesis.resume();
-        setIsPaused(false);
-        setIsPlaying(true);
-      } else {
-        window.speechSynthesis.pause();
-        setIsPaused(true);
-        setIsPlaying(false);
+    try {
+      if (typeof window !== 'undefined' && 'speechSynthesis' in window) {
+        if (isPaused) {
+          window.speechSynthesis.resume();
+          setIsPaused(false);
+          setIsPlaying(true);
+        } else {
+          window.speechSynthesis.pause();
+          setIsPaused(true);
+          setIsPlaying(false);
+        }
       }
+    } catch {
+      setIsPaused(false);
+      setIsPlaying(false);
     }
   }, [isPaused, track]);
 
