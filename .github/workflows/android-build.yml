@@ -72,7 +72,7 @@ jobs:
         working-directory: android
         run: gradle --no-daemon --stacktrace clean assembleDebug
 
-      - name: Verify Debug APK output
+      - name: Verify Debug APK structure, signing & bundled assets
         id: debug_verify
         run: |
           APK_PATH="android/app/build/outputs/apk/debug/app-debug.apk"
@@ -81,12 +81,46 @@ jobs:
             exit 1
           fi
           SIZE=$(ls -lh "$APK_PATH" | awk '{print $5}')
-          echo "Debug APK built successfully: $APK_PATH ($SIZE)"
+          echo "Debug APK built: $APK_PATH ($SIZE)"
           echo "apk_size=$SIZE" >> "$GITHUB_OUTPUT"
-          AAPT2=$(find "$ANDROID_HOME/build-tools" -name aapt2 2>/dev/null | sort | tail -n 1 || true)
-          if [ -n "$AAPT2" ]; then
-            "$AAPT2" dump badging "$APK_PATH" | grep -E "package:|sdkVersion:|targetSdkVersion:" || true
+
+          # Prove required native files and web bundle are inside the APK archive
+          ENTRIES=$(unzip -Z1 "$APK_PATH")
+          for REQUIRED in "AndroidManifest.xml" "classes.dex" "resources.arsc" "assets/www/index.html"; do
+            if ! echo "$ENTRIES" | grep -qx "$REQUIRED"; then
+              echo "ERROR: Missing $REQUIRED inside $APK_PATH"
+              exit 1
+            fi
+          done
+          if ! echo "$ENTRIES" | grep -Eq '^assets/www/assets/index-.*\.js$'; then
+            echo "ERROR: Missing assets/www/assets/index-*.js inside $APK_PATH"
+            exit 1
           fi
+          echo "APK contents check PASSED (Manifest, DEX, resources, index.html, JS bundle verified)."
+
+          AAPT2=$(find "$ANDROID_HOME/build-tools" -name aapt2 2>/dev/null | sort | tail -n 1 || true)
+          BADGING=""
+          if [ -n "$AAPT2" ]; then
+            BADGING=$("$AAPT2" dump badging "$APK_PATH" | grep -E "package:|sdkVersion:|targetSdkVersion:|application-label:" || true)
+            echo "$BADGING"
+          fi
+
+          APKSIGNER=$(find "$ANDROID_HOME/build-tools" -name apksigner 2>/dev/null | sort | tail -n 1 || true)
+          if [ -n "$APKSIGNER" ]; then
+            "$APKSIGNER" verify --print-certs "$APK_PATH" | head -n 12
+          fi
+
+          {
+            echo "## Debug APK Verification"
+            echo "- Path: \`$APK_PATH\`"
+            echo "- Size: **$SIZE**"
+            echo "- Required entries verified: \`AndroidManifest.xml\`, \`classes.dex\`, \`resources.arsc\`, \`assets/www/index.html\`, \`assets/www/assets/index-*.js\`"
+            if [ -n "$BADGING" ]; then
+              echo '```'
+              echo "$BADGING"
+              echo '```'
+            fi
+          } >> "$GITHUB_STEP_SUMMARY"
 
       - name: Upload Debug APK artifact
         uses: actions/upload-artifact@v4
@@ -120,6 +154,27 @@ jobs:
           fi
           ls -lh app/build/outputs/apk/release/app-release.apk app/build/outputs/bundle/release/app-release.aab
           echo "built=true" >> "$GITHUB_OUTPUT"
+
+      - name: Verify Signed Release APK
+        if: steps.release_build.outputs.built == 'true'
+        run: |
+          APK_PATH="android/app/build/outputs/apk/release/app-release.apk"
+          ENTRIES=$(unzip -Z1 "$APK_PATH")
+          for REQUIRED in "AndroidManifest.xml" "classes.dex" "resources.arsc" "assets/www/index.html"; do
+            if ! echo "$ENTRIES" | grep -qx "$REQUIRED"; then
+              echo "ERROR: Missing $REQUIRED inside $APK_PATH"
+              exit 1
+            fi
+          done
+          if ! echo "$ENTRIES" | grep -Eq '^assets/www/assets/index-.*\.js$'; then
+            echo "ERROR: Missing assets/www/assets/index-*.js inside $APK_PATH"
+            exit 1
+          fi
+          APKSIGNER=$(find "$ANDROID_HOME/build-tools" -name apksigner 2>/dev/null | sort | tail -n 1 || true)
+          if [ -n "$APKSIGNER" ]; then
+            "$APKSIGNER" verify --print-certs "$APK_PATH" | head -n 12
+          fi
+          echo "Signed Release APK verification PASSED."
 
       - name: Clean up temporary release keystore
         if: always()

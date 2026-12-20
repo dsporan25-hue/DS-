@@ -1,15 +1,10 @@
-# Keep app entry points & crash handler intact in release APKs
--keep class com.poran.storyai.PoranApp { *; }
--keep class com.poran.storyai.MainActivity { *; }
--keep class com.poran.storyai.CrashActivity { *; }
+# Keep all app classes, entry points, and crash recovery handlers intact in release APKs
+-keep class com.poran.storyai.** { *; }
 -keepattributes *Annotation*, Signature, SourceFile, LineNumberTable
 
-# Keep JavascriptInterface bridge for WebView exports & native TTS
+# Keep JavascriptInterface bridge for WebView exports, diagnostics & native TTS
 -keepattributes JavascriptInterface
 -keepclassmembers class com.poran.storyai.MainActivity$AndroidBridge {
     @android.webkit.JavascriptInterface <methods>;
     <methods>;
 }
-
-# Keep AndroidX WebKit classes
--keep class androidx.webkit.** { *; }

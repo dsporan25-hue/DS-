@@ -28,7 +28,9 @@ class CrashActivity : Activity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
 
-        val trace = intent?.getStringExtra(EXTRA_TRACE) ?: "Unknown startup error."
+        val trace = intent?.getStringExtra(EXTRA_TRACE)
+            ?: PoranApp.readSavedCrashTrace(this)
+            ?: "Unknown startup error."
         val dp = resources.displayMetrics.density
         val pad = (20 * dp).toInt()
 
@@ -115,6 +117,7 @@ class CrashActivity : Activity() {
                     marginStart = (8 * dp).toInt()
                 }
                 setOnClickListener {
+                    PoranApp.clearSavedCrashTrace(this@CrashActivity)
                     val launch = Intent(this@CrashActivity, MainActivity::class.java).apply {
                         addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TASK)
                     }

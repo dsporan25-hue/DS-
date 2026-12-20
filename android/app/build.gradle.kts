@@ -21,10 +21,8 @@ android {
         applicationId = "com.poran.storyai"
         minSdk = 26
         targetSdk = 35
-        versionCode = 2
-        versionName = "1.0.1"
-
-        testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
+        versionCode = 3
+        versionName = "1.0.2"
     }
 
     signingConfigs {
@@ -46,7 +44,7 @@ android {
         }
         getByName("release") {
             isMinifyEnabled = true
-            isShrinkResources = true
+            isShrinkResources = false
             proguardFiles(
                 getDefaultProguardFile("proguard-android-optimize.txt"),
                 "proguard-rules.pro"
@@ -79,10 +77,8 @@ android {
 }
 
 dependencies {
-    implementation("androidx.core:core-ktx:1.15.0")
-    implementation("androidx.activity:activity-ktx:1.9.3")
-    implementation("androidx.lifecycle:lifecycle-runtime-ktx:2.8.7")
-    implementation("androidx.webkit:webkit:1.12.1")
-
+    // Intentionally zero AndroidX runtime dependencies:
+    // Eliminates androidx.startup.InitializationProvider, lifecycle, savedstate,
+    // and R8 reflection crashes before Application.onCreate() on Android 8-15.
     testImplementation("junit:junit:4.13.2")
 }

@@ -12,6 +12,15 @@ const isBundledAndroidApp =
 
 if (!isBundledAndroidApp) {
   registerSW({ immediate: true });
+} else if (typeof navigator !== 'undefined' && 'serviceWorker' in navigator) {
+  try {
+    navigator.serviceWorker
+      .getRegistrations()
+      .then((regs) => regs.forEach((reg) => reg.unregister()))
+      .catch(() => {});
+  } catch {
+    // Ignore in restricted WebViews
+  }
 }
 
 createRoot(document.getElementById('root')!).render(
